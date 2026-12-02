@@ -14,6 +14,16 @@ class AuthTextField extends StatefulWidget {
     this.validator,
   });
 
+  static final RegExp _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  /// Validates email presence and basic `local@domain.tld` format.
+  static String? validateEmail(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Email is required';
+    if (!_emailRegex.hasMatch(text)) return 'Enter a valid email';
+    return null;
+  }
+
   final TextEditingController controller;
   final String label;
   final String? hintText;

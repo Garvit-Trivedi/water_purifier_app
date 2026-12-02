@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../widgets/auth_error_banner.dart';
 import '../../widgets/logout_button.dart';
 
 /// Shown to dealers whose account is waiting for administrator approval.
@@ -22,7 +23,7 @@ class PendingApprovalScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -68,15 +69,31 @@ class PendingApprovalScreen extends StatelessWidget {
                           color: colors.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 20),
+                      if (authProvider.errorMessage != null) ...[
+                        AuthErrorBanner(message: authProvider.errorMessage!),
+                        const SizedBox(height: 16),
+                      ],
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(
                           onPressed: authProvider.isLoadingProfile
                               ? null
                               : authProvider.refreshUserData,
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Check Approval Status'),
+                          icon: authProvider.isLoadingProfile
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.refresh_rounded),
+                          label: Text(
+                            authProvider.isLoadingProfile
+                                ? 'Checking...'
+                                : 'Check Approval Status',
+                          ),
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(

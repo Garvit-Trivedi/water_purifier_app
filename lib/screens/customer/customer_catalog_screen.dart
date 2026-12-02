@@ -6,6 +6,7 @@ import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/product_service.dart';
 import '../../widgets/logout_button.dart';
+import '../../widgets/pricing_access_guard.dart';
 import '../../widgets/product_card.dart';
 import 'product_detail_screen.dart';
 
@@ -24,7 +25,8 @@ class CustomerCatalogScreen extends StatefulWidget {
 
 class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
   final _searchController = TextEditingController();
-  late final Stream<List<Product>> _productsStream;
+  late ProductService _productService;
+  late Stream<List<Product>> _productsStream;
 
   String _searchQuery = '';
   String? _selectedCategory;
@@ -32,14 +34,20 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
   @override
   void initState() {
     super.initState();
-    final service = widget.productService ?? context.read<ProductService>();
-    _productsStream = service.streamProducts();
+    _productService = widget.productService ?? context.read<ProductService>();
+    _productsStream = _productService.streamProducts();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _retryStream() {
+    setState(() {
+      _productsStream = _productService.streamProducts();
+    });
   }
 
   List<Product> _filterProducts(List<Product> products) {
@@ -58,11 +66,34 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
     }).toList();
   }
 
+  void _openProductDetail(Product product) {
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductDetailScreen(product: product),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final userRole = context.watch<AuthProvider>().role;
+    final authProvider = context.watch<AuthProvider>();
+    final appUser = authProvider.appUser;
     final colors = Theme.of(context).colorScheme;
-    final isDealer = userRole == UserRole.dealer;
+
+    // Never render prices if the user's profile is still loading, missing, or unapproved.
+    if (authProvider.isLoadingProfile ||
+        appUser == null ||
+        (appUser.role == UserRole.dealer && !appUser.approved)) {
+      return PricingAccessGuard(
+        title: 'Catalog Unavailable',
+        appUser: appUser,
+        isLoading: authProvider.isLoadingProfile,
+      );
+    }
+
+    final isDealer = appUser.canViewWholesalePricing;
+    final pricingRole = isDealer ? UserRole.dealer : UserRole.customer;
 
     return Scaffold(
       appBar: AppBar(
@@ -161,6 +192,12 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
                             'Failed to load products.',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: _retryStream,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Retry'),
+                          ),
                         ],
                       ),
                     ),
@@ -212,15 +249,8 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
                     final product = filtered[index];
                     return ProductCard(
                       product: product,
-                      userRole: userRole,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                ProductDetailScreen(product: product),
-                          ),
-                        );
-                      },
+                      userRole: pricingRole,
+                      onTap: () => _openProductDetail(product),
                     );
                   },
                 );

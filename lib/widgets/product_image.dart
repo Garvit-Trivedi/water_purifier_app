@@ -14,6 +14,15 @@ class ProductImage extends StatelessWidget {
   final BoxFit fit;
   final BorderRadius borderRadius;
 
+  bool get _hasValidHttpUrl {
+    final trimmed = imageUrl.trim();
+    if (trimmed.isEmpty) return false;
+    final uri = Uri.tryParse(trimmed);
+    return uri != null &&
+        uri.hasAuthority &&
+        (uri.scheme == 'http' || uri.scheme == 'https');
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -39,10 +48,10 @@ class ProductImage extends StatelessWidget {
       );
     }
 
-    final child = imageUrl.isEmpty
+    final child = !_hasValidHttpUrl
         ? buildFallback()
         : CachedNetworkImage(
-            imageUrl: imageUrl,
+            imageUrl: imageUrl.trim(),
             fit: fit,
             placeholder: (_, _) => buildFallback(isLoading: true),
             errorWidget: (_, _, _) => buildFallback(),
@@ -54,4 +63,3 @@ class ProductImage extends StatelessWidget {
     );
   }
 }
-

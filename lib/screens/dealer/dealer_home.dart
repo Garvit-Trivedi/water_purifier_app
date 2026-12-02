@@ -19,6 +19,7 @@ class DealerHome extends StatelessWidget {
         width: double.infinity,
         child: FilledButton.icon(
           onPressed: () {
+            if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
             Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const CustomerCatalogScreen(),

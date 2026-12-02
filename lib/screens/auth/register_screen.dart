@@ -32,14 +32,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
+    final authProvider = context.read<AuthProvider>();
+    if (authProvider.isSubmitting) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final success = await context.read<AuthProvider>().register(
-          name: _nameController.text,
-          email: _emailController.text,
-          password: _passwordController.text,
-          role: _selectedRole,
-        );
+    final success = await authProvider.register(
+      name: _nameController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
+      role: _selectedRole,
+    );
 
     // Pop back to AuthGate so it routes to CustomerHome or PendingApprovalScreen.
     if (success && mounted) {
@@ -158,12 +160,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       prefixIcon: Icons.email_outlined,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
-                      validator: (value) {
-                        final text = value?.trim() ?? '';
-                        if (text.isEmpty) return 'Email is required';
-                        if (!text.contains('@')) return 'Enter a valid email';
-                        return null;
-                      },
+                      validator: AuthTextField.validateEmail,
                     ),
                     const SizedBox(height: 16),
                     AuthTextField(

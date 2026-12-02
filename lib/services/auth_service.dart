@@ -33,6 +33,8 @@ class AuthService {
     required String password,
     required UserRole role,
   }) async {
+    User? createdUser;
+
     try {
       final cleanName = name.trim();
       final cleanEmail = email.trim();
@@ -48,6 +50,7 @@ class AuthService {
           'Account creation failed. Please try again.',
         );
       }
+      createdUser = firebaseUser;
 
       await firebaseUser.updateDisplayName(cleanName);
 
@@ -70,11 +73,35 @@ class AuthService {
         createdAt: DateTime.now(),
       );
     } on FirebaseAuthException catch (e) {
+      await _rollbackPartialRegistration(createdUser);
       throw AuthServiceException(_mapAuthError(e));
     } on FirebaseException catch (e) {
+      await _rollbackPartialRegistration(createdUser);
       throw AuthServiceException(
-        e.message ?? 'Could not save user profile. Please try again.',
+        _mapFirestoreError(
+          e,
+          fallback: 'Could not save user profile. Please try again.',
+        ),
       );
+    } catch (e) {
+      if (e is AuthServiceException) rethrow;
+      await _rollbackPartialRegistration(createdUser);
+      throw const AuthServiceException(
+        'Registration failed. Please try again.',
+      );
+    }
+  }
+
+  Future<void> _rollbackPartialRegistration(User? user) async {
+    if (user == null) return;
+    try {
+      await user.delete();
+    } catch (_) {
+      try {
+        await _auth.signOut();
+      } catch (_) {
+        // Best-effort cleanup so a half-registered user is not left signed in.
+      }
     }
   }
 
@@ -90,12 +117,34 @@ class AuthService {
       );
     } on FirebaseAuthException catch (e) {
       throw AuthServiceException(_mapAuthError(e));
+    } on FirebaseException catch (e) {
+      throw AuthServiceException(
+        _mapFirestoreError(
+          e,
+          fallback: 'Sign in failed. Please try again.',
+        ),
+      );
+    } catch (_) {
+      throw const AuthServiceException('Sign in failed. Please try again.');
     }
   }
 
   /// Signs out the current user.
   Future<void> logout() async {
-    await _auth.signOut();
+    try {
+      await _auth.signOut();
+    } on FirebaseException catch (e) {
+      throw AuthServiceException(
+        _mapFirestoreError(
+          e,
+          fallback: 'Could not sign out. Please try again.',
+        ),
+      );
+    } catch (_) {
+      throw const AuthServiceException(
+        'Could not sign out. Please try again.',
+      );
+    }
   }
 
   /// Fetches user profile metadata (`name`, `email`, `role`, `approved`) from Firestore.
@@ -108,7 +157,14 @@ class AuthService {
       return AppUser.fromFirestore(doc);
     } on FirebaseException catch (e) {
       throw AuthServiceException(
-        e.message ?? 'Failed to load user profile from Firestore.',
+        _mapFirestoreError(
+          e,
+          fallback: 'Failed to load user profile. Please try again.',
+        ),
+      );
+    } catch (_) {
+      throw const AuthServiceException(
+        'Failed to load user profile. Please try again.',
       );
     }
   }
@@ -127,12 +183,33 @@ class AuthService {
         return 'An account already exists with this email.';
       case 'weak-password':
         return 'Password is too weak. Use at least 6 characters.';
+      case 'operation-not-allowed':
+        return 'Email/password sign-in is not enabled right now.';
       case 'too-many-requests':
         return 'Too many attempts. Please wait a moment and try again.';
       case 'network-request-failed':
         return 'Network error. Please check your internet connection.';
+      case 'requires-recent-login':
+        return 'Please sign in again to complete this action.';
       default:
-        return e.message ?? 'Authentication failed. Please try again.';
+        return 'Authentication failed. Please try again.';
+    }
+  }
+
+  String _mapFirestoreError(
+    FirebaseException e, {
+    required String fallback,
+  }) {
+    switch (e.code) {
+      case 'permission-denied':
+        return 'You do not have permission to perform this action.';
+      case 'unavailable':
+      case 'deadline-exceeded':
+        return 'Service temporarily unavailable. Check your connection and try again.';
+      case 'not-found':
+        return 'Requested profile data was not found.';
+      default:
+        return fallback;
     }
   }
 }
@@ -146,4 +223,3 @@ class AuthServiceException implements Exception {
   @override
   String toString() => message;
 }
-

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/app_user.dart';
 import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/pricing_access_guard.dart';
 import '../../widgets/product_image.dart';
 
 /// Displays full details and role-specific pricing for a selected [Product].
@@ -17,11 +18,24 @@ class ProductDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userRole = context.watch<AuthProvider>().role;
+    final authProvider = context.watch<AuthProvider>();
+    final appUser = authProvider.appUser;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final price = product.priceForRole(userRole);
-    final isDealer = userRole == UserRole.dealer;
+
+    if (authProvider.isLoadingProfile ||
+        appUser == null ||
+        (appUser.role == UserRole.dealer && !appUser.approved)) {
+      return PricingAccessGuard(
+        title: product.name,
+        appUser: appUser,
+        isLoading: authProvider.isLoadingProfile,
+      );
+    }
+
+    final isDealer = appUser.canViewWholesalePricing;
+    final pricingRole = isDealer ? UserRole.dealer : UserRole.customer;
+    final price = product.priceForRole(pricingRole);
     final inStock = product.stock > 0;
 
     return Scaffold(
@@ -172,4 +186,3 @@ class ProductDetailScreen extends StatelessWidget {
     );
   }
 }
-

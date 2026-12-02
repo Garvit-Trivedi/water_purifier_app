@@ -28,16 +28,22 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    final authProvider = context.read<AuthProvider>();
+    if (authProvider.isSubmitting) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    await context.read<AuthProvider>().login(
-          email: _emailController.text,
-          password: _passwordController.text,
-        );
+    await authProvider.login(
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
   }
 
   void _openRegister() {
-    context.read<AuthProvider>().clearError();
+    final authProvider = context.read<AuthProvider>();
+    if (authProvider.isSubmitting) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+
+    authProvider.clearError();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const RegisterScreen(),
@@ -78,12 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       prefixIcon: Icons.email_outlined,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
-                      validator: (value) {
-                        final text = value?.trim() ?? '';
-                        if (text.isEmpty) return 'Email is required';
-                        if (!text.contains('@')) return 'Enter a valid email';
-                        return null;
-                      },
+                      validator: AuthTextField.validateEmail,
                     ),
                     const SizedBox(height: 16),
                     AuthTextField(

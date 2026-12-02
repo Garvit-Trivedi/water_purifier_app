@@ -40,24 +40,59 @@ class Product {
 
   /// Formats a numeric price cleanly without trailing `.00` on whole amounts.
   static String formatPrice(double price) {
+    if (!price.isFinite || price < 0) return '₹0';
     final isWhole = price.truncateToDouble() == price;
     return '₹${price.toStringAsFixed(isWhole ? 0 : 2)}';
   }
 
-  /// Creates a [Product] from a Firestore document snapshot.
+  /// Creates a [Product] safely from a Firestore document snapshot, tolerating
+  /// missing, null, integer, or string-encoded numeric fields.
   factory Product.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data() ?? <String, dynamic>{};
 
     return Product(
       id: doc.id,
-      name: (data['name'] as String?)?.trim() ?? '',
-      category: (data['category'] as String?)?.trim() ?? '',
-      description: (data['description'] as String?)?.trim() ?? '',
-      imageUrl: (data['imageUrl'] as String?)?.trim() ?? '',
-      retailPrice: (data['retailPrice'] as num?)?.toDouble() ?? 0.0,
-      wholesalePrice: (data['wholesalePrice'] as num?)?.toDouble() ?? 0.0,
-      stock: (data['stock'] as num?)?.toInt() ?? 0,
+      name: _parseString(data['name']),
+      category: _parseString(data['category']),
+      description: _parseString(data['description']),
+      imageUrl: _parseString(data['imageUrl']),
+      retailPrice: _parseDouble(data['retailPrice']),
+      wholesalePrice: _parseDouble(data['wholesalePrice']),
+      stock: _parseInt(data['stock']),
     );
   }
-}
 
+  static String _parseString(dynamic value) {
+    if (value == null) return '';
+    return value.toString().trim();
+  }
+
+  static double _parseDouble(dynamic value) {
+    if (value is num) {
+      final result = value.toDouble();
+      return result.isFinite && result >= 0 ? result : 0.0;
+    }
+    if (value is String) {
+      final parsed = double.tryParse(value.trim());
+      if (parsed != null && parsed.isFinite && parsed >= 0) {
+        return parsed;
+      }
+    }
+    return 0.0;
+  }
+
+  static int _parseInt(dynamic value) {
+    if (value is num) {
+      if (!value.isFinite) return 0;
+      final result = value.toInt();
+      return result >= 0 ? result : 0;
+    }
+    if (value is String) {
+      final parsed = int.tryParse(value.trim());
+      if (parsed != null && parsed >= 0) {
+        return parsed;
+      }
+    }
+    return 0;
+  }
+}

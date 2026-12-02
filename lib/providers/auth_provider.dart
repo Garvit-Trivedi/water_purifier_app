@@ -27,6 +27,8 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoadingProfile = false;
   bool _isSubmitting = false;
   bool _isRegistering = false;
+  bool _isLoggingOut = false;
+  bool _disposed = false;
   String? _errorMessage;
 
   /// Currently signed-in Firebase user, or `null` when logged out.
@@ -45,13 +47,22 @@ class AuthProvider extends ChangeNotifier {
   /// Whether a login or registration request is in flight.
   bool get isSubmitting => _isSubmitting;
 
+  /// Whether a sign-out request is in flight.
+  bool get isLoggingOut => _isLoggingOut;
+
   /// Latest user-facing error message, if any.
   String? get errorMessage => _errorMessage;
+
+  void _safeNotifyListeners() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   void clearError() {
     if (_errorMessage != null) {
       _errorMessage = null;
-      notifyListeners();
+      _safeNotifyListeners();
     }
   }
 
@@ -61,7 +72,7 @@ class AuthProvider extends ChangeNotifier {
     if (firebaseUser == null) {
       _appUser = null;
       _isLoadingProfile = false;
-      notifyListeners();
+      _safeNotifyListeners();
       return;
     }
 
@@ -77,7 +88,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> _loadUserProfile(String uid) async {
     _isLoadingProfile = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotifyListeners();
 
     try {
       _appUser = await _authService.getUserData(uid);
@@ -89,12 +100,13 @@ class AuthProvider extends ChangeNotifier {
       _errorMessage = e.message;
     } finally {
       _isLoadingProfile = false;
-      notifyListeners();
+      _safeNotifyListeners();
     }
   }
 
   /// Re-fetches the signed-in user's Firestore profile (useful on pending approval).
   Future<void> refreshUserData() async {
+    if (_isLoadingProfile) return;
     final current = _user;
     if (current == null) return;
     await _loadUserProfile(current.uid);
@@ -105,9 +117,11 @@ class AuthProvider extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
+    if (_isSubmitting) return false;
+
     _isSubmitting = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotifyListeners();
 
     try {
       await _authService.login(email: email, password: password);
@@ -117,7 +131,7 @@ class AuthProvider extends ChangeNotifier {
       return false;
     } finally {
       _isSubmitting = false;
-      notifyListeners();
+      _safeNotifyListeners();
     }
   }
 
@@ -128,10 +142,12 @@ class AuthProvider extends ChangeNotifier {
     required String password,
     required UserRole role,
   }) async {
+    if (_isSubmitting) return false;
+
     _isSubmitting = true;
     _isRegistering = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotifyListeners();
 
     try {
       final createdProfile = await _authService.register(
@@ -144,25 +160,41 @@ class AuthProvider extends ChangeNotifier {
       _appUser = createdProfile;
       return true;
     } on AuthServiceException catch (e) {
+      _user = _authService.currentUser;
+      _appUser = null;
       _errorMessage = e.message;
       return false;
     } finally {
       _isRegistering = false;
       _isSubmitting = false;
-      notifyListeners();
+      _safeNotifyListeners();
     }
   }
 
   /// Signs out the current user and clears cached profile state.
-  Future<void> logout() async {
+  Future<bool> logout() async {
+    if (_isLoggingOut) return false;
+
+    _isLoggingOut = true;
     _errorMessage = null;
-    await _authService.logout();
+    _safeNotifyListeners();
+
+    try {
+      await _authService.logout();
+      return true;
+    } on AuthServiceException catch (e) {
+      _errorMessage = e.message;
+      return false;
+    } finally {
+      _isLoggingOut = false;
+      _safeNotifyListeners();
+    }
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _authSubscription?.cancel();
     super.dispose();
   }
 }
-
