@@ -4,7 +4,8 @@ import '../models/app_user.dart';
 import '../models/product.dart';
 import 'product_image.dart';
 
-/// Grid card displaying a product's image, category, name, stock, and role-based price.
+/// Grid card displaying a product's image (with Hero), dealer discount badge,
+/// out-of-stock overlay, category, title, and role-based price.
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
@@ -24,15 +25,10 @@ class ProductCard extends StatelessWidget {
     final price = product.priceForRole(userRole);
     final inStock = product.stock > 0;
     final isDealer = userRole == UserRole.dealer;
+    final discountPct = isDealer ? product.dealerDiscountPercent : 0;
 
     return Card(
-      elevation: 0,
       clipBehavior: Clip.antiAlias,
-      color: colors.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7)),
-      ),
       child: InkWell(
         onTap: onTap,
         child: Column(
@@ -42,25 +38,53 @@ class ProductCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ProductImage(imageUrl: product.imageUrl),
-                  if (!inStock)
+                  ProductImage(
+                    imageUrl: product.imageUrl,
+                    heroTag: 'product-image-${product.id}',
+                  ),
+                  if (discountPct > 0)
                     Positioned(
                       top: 8,
-                      right: 8,
+                      left: 8,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: colors.errorContainer,
+                          color: colors.tertiaryContainer,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'Out of Stock',
+                          '$discountPct% OFF',
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: colors.onErrorContainer,
-                            fontWeight: FontWeight.w600,
+                            color: colors.onTertiaryContainer,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (!inStock)
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: colors.scrim.withValues(alpha: 0.45),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.errorContainer,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'Out of Stock',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onErrorContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -69,7 +93,7 @@ class ProductCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -84,16 +108,14 @@ class ProductCard extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Text(
                     product.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleSmall,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
@@ -110,7 +132,7 @@ class ProductCard extends StatelessWidget {
                         ),
                       ),
                       if (isDealer) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 4),
                         Text(
                           'Wholesale',
                           style: theme.textTheme.labelSmall?.copyWith(
@@ -130,4 +152,3 @@ class ProductCard extends StatelessWidget {
     );
   }
 }
-

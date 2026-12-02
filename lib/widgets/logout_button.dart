@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../providers/cart_provider.dart';
 
 /// Shared logout button that signs out through [AuthProvider], prevents
 /// double-taps, and pops pushed routes back to [AuthGate].
@@ -21,6 +22,12 @@ class LogoutButton extends StatelessWidget {
     if (!context.mounted) return;
 
     if (success) {
+      // Clear any role-locked cart items so they never leak across sessions.
+      try {
+        context.read<CartProvider>().clear();
+      } catch (_) {
+        // CartProvider may be omitted in isolated auth widget tests.
+      }
       Navigator.of(context).popUntil((route) => route.isFirst);
       return;
     }

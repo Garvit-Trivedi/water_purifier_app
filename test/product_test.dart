@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:water_purifier_app/models/app_user.dart';
 import 'package:water_purifier_app/models/product.dart';
 import 'package:water_purifier_app/providers/auth_provider.dart';
+import 'package:water_purifier_app/providers/cart_provider.dart';
 import 'package:water_purifier_app/screens/customer/customer_catalog_screen.dart';
 import 'package:water_purifier_app/screens/customer/product_detail_screen.dart';
 import 'package:water_purifier_app/services/auth_service.dart';
@@ -88,6 +89,7 @@ Widget _wrapCatalog({
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+      ChangeNotifierProvider<CartProvider>(create: (_) => CartProvider()),
       Provider<ProductService>(
         create: (_) => ProductService(firestore: firestore),
       ),

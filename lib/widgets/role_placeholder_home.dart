@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import 'cart_icon_button.dart';
 import 'logout_button.dart';
+import 'my_orders_button.dart';
 
 /// Shared placeholder scaffold for authenticated role-specific home screens.
 class RolePlaceholderHome extends StatelessWidget {
@@ -30,7 +32,7 @@ class RolePlaceholderHome extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(appBarTitle),
-        actions: const [LogoutButton()],
+        actions: const [MyOrdersButton(), CartIconButton(), LogoutButton()],
       ),
       body: SafeArea(
         child: Center(

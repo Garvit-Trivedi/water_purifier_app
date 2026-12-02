@@ -5,7 +5,10 @@ import '../../models/app_user.dart';
 import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/product_service.dart';
+import '../../widgets/app_state_view.dart';
+import '../../widgets/cart_icon_button.dart';
 import '../../widgets/logout_button.dart';
+import '../../widgets/my_orders_button.dart';
 import '../../widgets/pricing_access_guard.dart';
 import '../../widgets/product_card.dart';
 import 'product_detail_screen.dart';
@@ -95,8 +98,12 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isDealer ? 'Wholesale Catalog' : 'PureFlow Shop'),
-        actions: const [LogoutButton()],
+        title: Text(
+          isDealer ? 'Wholesale Catalog' : 'PureFlow Shop',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: const [MyOrdersButton(), CartIconButton(), LogoutButton()],
       ),
       body: Column(
         children: [
@@ -174,63 +181,40 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
                 }
 
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.cloud_off_rounded,
-                            size: 48,
-                            color: colors.error,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Failed to load products.',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: _retryStream,
-                            icon: const Icon(Icons.refresh_rounded),
-                            label: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    ),
+                  return AppStateView(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Failed to load products.',
+                    subtitle: 'Check your connection and try again.',
+                    actionLabel: 'Retry',
+                    actionIcon: Icons.refresh_rounded,
+                    onAction: _retryStream,
+                    isError: true,
                   );
                 }
 
                 final filtered = _filterProducts(snapshot.data ?? const []);
                 if (filtered.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.water_drop_outlined,
-                            size: 48,
-                            color: colors.primary.withValues(alpha: 0.6),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No products found',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Try a different search term or category.',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(color: colors.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    ),
+                  final hasActiveFilter =
+                      _searchQuery.trim().isNotEmpty || _selectedCategory != null;
+                  return AppStateView(
+                    icon: Icons.water_drop_outlined,
+                    title: 'No products found',
+                    subtitle: hasActiveFilter
+                        ? 'Try a different search term or category.'
+                        : 'No products are currently available.',
+                    actionLabel: hasActiveFilter ? 'Clear Filters' : 'Refresh',
+                    actionIcon: hasActiveFilter
+                        ? Icons.filter_alt_off_outlined
+                        : Icons.refresh_rounded,
+                    onAction: hasActiveFilter
+                        ? () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = '';
+                              _selectedCategory = null;
+                            });
+                          }
+                        : _retryStream,
                   );
                 }
 
@@ -240,7 +224,7 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
                     maxCrossAxisExtent: 230,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    childAspectRatio: 0.70,
+                    childAspectRatio: 0.66,
                   ),
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {

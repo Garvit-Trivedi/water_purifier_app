@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 
 import 'app_user.dart';
 
@@ -33,32 +34,35 @@ class Product {
   final double wholesalePrice;
   final int stock;
 
+  static final NumberFormat _inrWholeFormat = NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹',
+    decimalDigits: 0,
+  );
+
+  static final NumberFormat _inrDecimalFormat = NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹',
+    decimalDigits: 2,
+  );
+
+  /// Rounded percentage saved by dealers compared to [retailPrice].
+  int get dealerDiscountPercent {
+    if (retailPrice <= 0 || wholesalePrice >= retailPrice) return 0;
+    return (((retailPrice - wholesalePrice) / retailPrice) * 100).round();
+  }
+
   /// Returns `wholesalePrice` for dealers and `retailPrice` for customers.
   double priceForRole(UserRole? role) {
     return role == UserRole.dealer ? wholesalePrice : retailPrice;
   }
 
   /// Formats a numeric price in INR (`₹`) with Indian thousand/lakh separators
-  /// and omits `.00` on whole amounts (e.g. `12500` -> `₹12,500`).
+  /// using `intl` and omits `.00` on whole amounts (e.g. `12500` -> `₹12,500`).
   static String formatPrice(double price) {
     if (!price.isFinite || price < 0) return '₹0';
     final isWhole = price.truncateToDouble() == price;
-    final fixed = price.toStringAsFixed(isWhole ? 0 : 2);
-    final parts = fixed.split('.');
-    final intPart = parts[0];
-    final decPart = parts.length > 1 ? '.${parts[1]}' : '';
-
-    if (intPart.length <= 3) {
-      return '₹$intPart$decPart';
-    }
-
-    final lastThree = intPart.substring(intPart.length - 3);
-    final remaining = intPart.substring(0, intPart.length - 3);
-    final formattedRemaining = remaining.replaceAllMapped(
-      RegExp(r'\B(?=(\d{2})+(?!\d))'),
-      (_) => ',',
-    );
-    return '₹$formattedRemaining,$lastThree$decPart';
+    return (isWhole ? _inrWholeFormat : _inrDecimalFormat).format(price);
   }
 
   /// Creates a [Product] safely from a Firestore document snapshot, tolerating
