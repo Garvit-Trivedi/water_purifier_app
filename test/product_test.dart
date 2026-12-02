@@ -176,8 +176,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('₹15000'), findsOneWidget);
-      expect(find.text('₹11500'), findsNothing);
+      expect(find.text('₹15,000'), findsOneWidget);
+      expect(find.text('₹11,500'), findsNothing);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -194,9 +194,9 @@ void main() {
           ),
         ),
       );
-      expect(find.text('₹11500'), findsOneWidget);
+      expect(find.text('₹11,500'), findsOneWidget);
       expect(find.text('Wholesale'), findsOneWidget);
-      expect(find.text('₹15000'), findsNothing);
+      expect(find.text('₹15,000'), findsNothing);
     });
 
     testWidgets(
@@ -329,7 +329,7 @@ void main() {
 
       expect(find.byType(ProductDetailScreen), findsOneWidget);
       expect(find.text('7-stage RO+UV water purifier.'), findsOneWidget);
-      expect(find.text('₹15000'), findsOneWidget);
+      expect(find.text('₹15,000'), findsOneWidget);
       expect(find.text('Add to Cart'), findsOneWidget);
     });
 

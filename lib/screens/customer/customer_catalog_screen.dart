@@ -60,9 +60,7 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
       if (!matchesCategory) return false;
       if (query.isEmpty) return true;
 
-      return product.name.toLowerCase().contains(query) ||
-          product.category.toLowerCase().contains(query) ||
-          product.description.toLowerCase().contains(query);
+      return product.name.toLowerCase().contains(query);
     }).toList();
   }
 

@@ -57,7 +57,7 @@ class ProductCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'Out of stock',
+                          'Out of Stock',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: colors.onErrorContainer,
                             fontWeight: FontWeight.w600,

@@ -38,11 +38,27 @@ class Product {
     return role == UserRole.dealer ? wholesalePrice : retailPrice;
   }
 
-  /// Formats a numeric price cleanly without trailing `.00` on whole amounts.
+  /// Formats a numeric price in INR (`₹`) with Indian thousand/lakh separators
+  /// and omits `.00` on whole amounts (e.g. `12500` -> `₹12,500`).
   static String formatPrice(double price) {
     if (!price.isFinite || price < 0) return '₹0';
     final isWhole = price.truncateToDouble() == price;
-    return '₹${price.toStringAsFixed(isWhole ? 0 : 2)}';
+    final fixed = price.toStringAsFixed(isWhole ? 0 : 2);
+    final parts = fixed.split('.');
+    final intPart = parts[0];
+    final decPart = parts.length > 1 ? '.${parts[1]}' : '';
+
+    if (intPart.length <= 3) {
+      return '₹$intPart$decPart';
+    }
+
+    final lastThree = intPart.substring(intPart.length - 3);
+    final remaining = intPart.substring(0, intPart.length - 3);
+    final formattedRemaining = remaining.replaceAllMapped(
+      RegExp(r'\B(?=(\d{2})+(?!\d))'),
+      (_) => ',',
+    );
+    return '₹$formattedRemaining,$lastThree$decPart';
   }
 
   /// Creates a [Product] safely from a Firestore document snapshot, tolerating
