@@ -1,18 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../config/constants.dart';
+
 /// Standard issue types selectable in [ServiceBookingScreen].
-const List<String> kServiceIssueTypes = [
-  'Installation',
-  'Repair',
-  'Filter Change',
-  'Annual Maintenance',
-];
+const List<String> kServiceIssueTypes = AppIssueTypes.all;
 
 /// Lifecycle status values persisted in `services/{id}.status`.
 enum ServiceRequestStatus {
-  pending('Pending'),
-  inProgress('In Progress'),
-  completed('Completed');
+  pending(AppServiceStatus.pending),
+  inProgress(AppServiceStatus.inProgress),
+  completed(AppServiceStatus.completed);
 
   const ServiceRequestStatus(this.label);
 
@@ -64,8 +61,9 @@ class ServiceRequest {
       'productName': productName.trim(),
       'issueType': issueType.trim(),
       'description': description.trim(),
-      'preferredDate':
-          preferredDate != null ? Timestamp.fromDate(preferredDate!) : null,
+      'preferredDate': preferredDate != null
+          ? Timestamp.fromDate(preferredDate!)
+          : null,
       'phone': phone.trim(),
       'address': address.trim(),
       'status': status.label,
@@ -108,4 +106,3 @@ class ServiceRequest {
     return null;
   }
 }
-

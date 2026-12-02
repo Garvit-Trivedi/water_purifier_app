@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/auth_error_banner.dart';
 import '../../widgets/auth_text_field.dart';
@@ -44,11 +45,8 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
 
     authProvider.clearError();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const RegisterScreen(),
-      ),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
   }
 
   @override
@@ -69,7 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const WaterBrandHeader(
-                      title: 'PureFlow Water',
+                      title: AppStrings.appName,
                       subtitle: 'Sign in to manage purifiers, orders & service',
                     ),
                     const SizedBox(height: 32),
@@ -127,13 +125,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         Text(
                           "Don't have an account?",
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colors.onSurfaceVariant),
                         ),
                         TextButton(
-                          onPressed:
-                              authProvider.isSubmitting ? null : _openRegister,
+                          onPressed: authProvider.isSubmitting
+                              ? null
+                              : _openRegister,
                           child: const Text('Create Account'),
                         ),
                       ],

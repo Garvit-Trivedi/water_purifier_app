@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/constants.dart';
 import '../../models/app_user.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/auth_error_banner.dart';
 import '../../widgets/auth_text_field.dart';
+import '../../widgets/role_selector_card.dart';
 import '../../widgets/water_brand_header.dart';
 
 /// Registration screen allowing users to sign up as a Customer or Dealer.
@@ -43,7 +45,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       role: _selectedRole,
     );
 
-    // Pop back to AuthGate so it routes to CustomerHome or PendingApprovalScreen.
     if (success && mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
@@ -56,10 +57,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
+      appBar: AppBar(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -76,64 +74,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       subtitle: 'Choose your account type to get started',
                     ),
                     const SizedBox(height: 28),
-                    Text(
-                      'Account Type',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                    RoleSelectorCard(
+                      selectedRole: _selectedRole,
+                      enabled: !authProvider.isSubmitting,
+                      onRoleChanged: (role) =>
+                          setState(() => _selectedRole = role),
                     ),
-                    const SizedBox(height: 8),
-                    SegmentedButton<UserRole>(
-                      segments: const [
-                        ButtonSegment<UserRole>(
-                          value: UserRole.customer,
-                          label: Text('Customer'),
-                          icon: Icon(Icons.person_outline_rounded),
-                        ),
-                        ButtonSegment<UserRole>(
-                          value: UserRole.dealer,
-                          label: Text('Dealer'),
-                          icon: Icon(Icons.storefront_outlined),
-                        ),
-                      ],
-                      selected: {_selectedRole},
-                      onSelectionChanged: authProvider.isSubmitting
-                          ? null
-                          : (selection) {
-                              setState(() => _selectedRole = selection.first);
-                            },
-                    ),
-                    if (_selectedRole == UserRole.dealer) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.primaryContainer.withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              size: 18,
-                              color: colors.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Dealer accounts require admin approval before accessing the dealer dashboard.',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 20),
                     if (authProvider.errorMessage != null) ...[
                       AuthErrorBanner(message: authProvider.errorMessage!),
@@ -145,12 +91,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       hintText: 'John Doe',
                       prefixIcon: Icons.badge_outlined,
                       textInputAction: TextInputAction.next,
-                      validator: (value) {
-                        if ((value?.trim() ?? '').isEmpty) {
-                          return 'Name is required';
-                        }
-                        return null;
-                      },
+                      validator: (v) =>
+                          (v?.trim() ?? '').isEmpty ? 'Name is required' : null,
                     ),
                     const SizedBox(height: 16),
                     AuthTextField(
@@ -169,22 +111,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       prefixIcon: Icons.lock_outline_rounded,
                       isPassword: true,
                       textInputAction: TextInputAction.done,
-                      validator: (value) {
-                        if ((value ?? '').length < 6) {
-                          return 'Password must be at least 6 characters';
-                        }
-                        return null;
-                      },
+                      validator: (v) =>
+                          (v ?? '').length < AppDefaults.minPasswordLength
+                          ? 'Password must be at least ${AppDefaults.minPasswordLength} characters'
+                          : null,
                     ),
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: authProvider.isSubmitting ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
                       child: authProvider.isSubmitting
                           ? SizedBox(
                               height: 20,

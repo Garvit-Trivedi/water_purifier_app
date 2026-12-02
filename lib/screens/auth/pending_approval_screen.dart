@@ -115,4 +115,3 @@ class PendingApprovalScreen extends StatelessWidget {
     );
   }
 }
-

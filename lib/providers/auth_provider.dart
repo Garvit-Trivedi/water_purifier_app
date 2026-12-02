@@ -9,10 +9,13 @@ import '../services/auth_service.dart';
 /// Exposes Firebase authentication state and Firestore user profile (`role`, `approved`)
 /// to the widget tree via `provider`.
 class AuthProvider extends ChangeNotifier {
+  /// Creates an [AuthProvider] listening to Firebase authentication changes.
   AuthProvider({AuthService? authService})
-      : _authService = authService ?? AuthService() {
+    : _authService = authService ?? AuthService() {
     _user = _authService.currentUser;
-    _authSubscription = _authService.authStateChanges.listen(_onAuthStateChanged);
+    _authSubscription = _authService.authStateChanges.listen(
+      _onAuthStateChanged,
+    );
 
     if (_user != null) {
       _loadUserProfile(_user!.uid);
@@ -59,6 +62,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  /// Clears the current user-facing error message, if any.
   void clearError() {
     if (_errorMessage != null) {
       _errorMessage = null;
@@ -113,10 +117,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Signs in with email and password. Returns `true` on success.
-  Future<bool> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> login({required String email, required String password}) async {
     if (_isSubmitting) return false;
 
     _isSubmitting = true;

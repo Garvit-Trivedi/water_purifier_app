@@ -84,52 +84,52 @@ Widget _wrapApp({
 
 void main() {
   group('OrderModel & OrderService (fake_cloud_firestore)', () {
-    test('OrderModel serializes toMap and parses fromFirestore cleanly',
-        () async {
-      final firestore = FakeFirebaseFirestore();
-      final order = OrderModel(
-        id: 'ignored',
-        userId: 'u1',
-        userName: 'Alice',
-        role: UserRole.customer,
-        items: const [
-          OrderItem(
-            productId: 'p1',
-            name: 'AquaPure RO+UV 8L Purifier',
-            imageUrl: '',
-            price: 12500,
-            quantity: 2,
-          ),
-        ],
-        subtotal: 25000,
-        total: 25000,
-        address: _sampleAddress,
-        paymentMethod: 'COD',
-        status: OrderStatus.placed,
-        createdAt: DateTime(2026, 12, 2, 10, 30),
-      );
-
-      final docRef = await firestore
-          .collection('orders')
-          .add(order.toMap(useServerTimestamp: false));
-      final snap = await docRef.get();
-      final parsed = OrderModel.fromFirestore(snap);
-
-      expect(parsed.id, docRef.id);
-      expect(parsed.userId, 'u1');
-      expect(parsed.role, UserRole.customer);
-      expect(parsed.items.length, 1);
-      expect(parsed.items.first.quantity, 2);
-      expect(parsed.subtotal, 25000);
-      expect(parsed.total, 25000);
-      expect(parsed.address.city, 'Jaipur');
-      expect(parsed.paymentMethod, 'COD');
-      expect(parsed.status, OrderStatus.placed);
-    });
-
     test(
-        'placeOrder atomically reduces product stock and creates order with status Placed',
-        () async {
+      'OrderModel serializes toMap and parses fromFirestore cleanly',
+      () async {
+        final firestore = FakeFirebaseFirestore();
+        final order = OrderModel(
+          id: 'ignored',
+          userId: 'u1',
+          userName: 'Alice',
+          role: UserRole.customer,
+          items: const [
+            OrderItem(
+              productId: 'p1',
+              name: 'AquaPure RO+UV 8L Purifier',
+              imageUrl: '',
+              price: 12500,
+              quantity: 2,
+            ),
+          ],
+          subtotal: 25000,
+          total: 25000,
+          address: _sampleAddress,
+          paymentMethod: 'COD',
+          status: OrderStatus.placed,
+          createdAt: DateTime(2026, 12, 2, 10, 30),
+        );
+
+        final docRef = await firestore
+            .collection('orders')
+            .add(order.toMap(useServerTimestamp: false));
+        final snap = await docRef.get();
+        final parsed = OrderModel.fromFirestore(snap);
+
+        expect(parsed.id, docRef.id);
+        expect(parsed.userId, 'u1');
+        expect(parsed.role, UserRole.customer);
+        expect(parsed.items.length, 1);
+        expect(parsed.items.first.quantity, 2);
+        expect(parsed.subtotal, 25000);
+        expect(parsed.total, 25000);
+        expect(parsed.address.city, 'Jaipur');
+        expect(parsed.paymentMethod, 'COD');
+        expect(parsed.status, OrderStatus.placed);
+      },
+    );
+
+    test('placeOrder atomically reduces product stock and creates order with status Placed', () async {
       final firestore = FakeFirebaseFirestore();
       await firestore.collection('products').doc('p1').set({
         'name': 'AquaPure RO+UV 8L Purifier',
@@ -162,20 +162,22 @@ void main() {
       expect(created.status, OrderStatus.placed);
       expect(created.total, 37500);
 
-      final productSnap =
-          await firestore.collection('products').doc('p1').get();
+      final productSnap = await firestore
+          .collection('products')
+          .doc('p1')
+          .get();
       expect(productSnap.data()?['stock'], 12);
 
-      final orderSnap =
-          await firestore.collection('orders').doc(created.id).get();
+      final orderSnap = await firestore
+          .collection('orders')
+          .doc(created.id)
+          .get();
       expect(orderSnap.exists, isTrue);
       expect(orderSnap.data()?['status'], 'Placed');
       expect(orderSnap.data()?['createdAt'], isNotNull);
     });
 
-    test(
-        'placeOrder throws OrderServiceException and creates no order when stock is insufficient',
-        () async {
+    test('placeOrder throws OrderServiceException and creates no order when stock is insufficient', () async {
       final firestore = FakeFirebaseFirestore();
       await firestore.collection('products').doc('p1').set({
         'name': 'AquaPure RO+UV 8L Purifier',
@@ -211,14 +213,14 @@ void main() {
       final ordersSnap = await firestore.collection('orders').get();
       expect(ordersSnap.docs, isEmpty);
 
-      final productSnap =
-          await firestore.collection('products').doc('p1').get();
+      final productSnap = await firestore
+          .collection('products')
+          .doc('p1')
+          .get();
       expect(productSnap.data()?['stock'], 2);
     });
 
-    test(
-        'placeOrder rolls back atomically across multiple items when any item lacks stock',
-        () async {
+    test('placeOrder rolls back atomically across multiple items when any item lacks stock', () async {
       final firestore = FakeFirebaseFirestore();
       await firestore.collection('products').doc('p1').set({
         'name': 'AquaPure RO+UV 8L Purifier',
@@ -279,189 +281,192 @@ void main() {
 
   group('Checkout, OrderSuccess, OrderHistory & Navigation', () {
     testWidgets(
-        'CheckoutScreen validates fields, prevents double tap, clears cart, and navigates to OrderSuccessScreen',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      await firestore.collection('products').doc('p1').set({
-        'name': 'AquaPure RO+UV 8L Purifier',
-        'stock': 15,
-      });
+      'CheckoutScreen validates fields, prevents double tap, clears cart, and navigates to OrderSuccessScreen',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        await firestore.collection('products').doc('p1').set({
+          'name': 'AquaPure RO+UV 8L Purifier',
+          'stock': 15,
+        });
 
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      final cartProvider = CartProvider();
-      cartProvider.addItem(_purifier, role: UserRole.customer);
-
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: authProvider,
-          cartProvider: cartProvider,
+        final authProvider = await _signedInAuth(
           firestore: firestore,
-          home: const CheckoutScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
 
-      // Trigger validation errors with invalid phone & pincode and empty address.
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Phone Number'),
-        '123',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Pincode'),
-        '12',
-      );
-      final placeBtn = find.text('Place Order');
-      await tester.ensureVisible(placeBtn);
-      await tester.tap(placeBtn);
-      await tester.pump();
+        final cartProvider = CartProvider();
+        cartProvider.addItem(_purifier, role: UserRole.customer);
 
-      expect(
-        find.text('Enter a valid 10-digit phone number'),
-        findsOneWidget,
-      );
-      expect(find.text('Address line is required'), findsOneWidget);
-      expect(find.text('City is required'), findsOneWidget);
-      expect(find.text('Enter a 6-digit pincode'), findsOneWidget);
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: authProvider,
+            cartProvider: cartProvider,
+            firestore: firestore,
+            home: const CheckoutScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Fill valid address details and submit.
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Phone Number'),
-        '9876543210',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Address Line'),
-        '12 MG Road',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'City'),
-        'Jaipur',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Pincode'),
-        '302001',
-      );
+        // Trigger validation errors with invalid phone & pincode and empty address.
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Phone Number'),
+          '123',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Pincode'),
+          '12',
+        );
+        final placeBtn = find.text('Place Order');
+        await tester.ensureVisible(placeBtn);
+        await tester.tap(placeBtn);
+        await tester.pump();
 
-      await tester.ensureVisible(placeBtn);
-      await tester.tap(placeBtn);
-      await tester.pumpAndSettle();
+        expect(
+          find.text('Enter a valid 10-digit phone number'),
+          findsOneWidget,
+        );
+        expect(find.text('Address line is required'), findsOneWidget);
+        expect(find.text('City is required'), findsOneWidget);
+        expect(find.text('Enter a 6-digit pincode'), findsOneWidget);
 
-      expect(find.byType(OrderSuccessScreen), findsOneWidget);
-      expect(find.text('Order Placed!'), findsOneWidget);
-      expect(cartProvider.isEmpty, isTrue);
+        // Fill valid address details and submit.
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Phone Number'),
+          '9876543210',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Address Line'),
+          '12 MG Road',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'City'),
+          'Jaipur',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Pincode'),
+          '302001',
+        );
 
-      // Navigate from OrderSuccessScreen to OrderHistoryScreen.
-      await tester.tap(find.text('Go to Order History'));
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(placeBtn);
+        await tester.tap(placeBtn);
+        await tester.pumpAndSettle();
 
-      expect(find.byType(OrderHistoryScreen), findsOneWidget);
-      expect(find.text('Placed'), findsOneWidget);
-      expect(find.text('₹12,500'), findsOneWidget);
-    });
+        expect(find.byType(OrderSuccessScreen), findsOneWidget);
+        expect(find.text('Order Placed!'), findsOneWidget);
+        expect(cartProvider.isEmpty, isTrue);
+
+        // Navigate from OrderSuccessScreen to OrderHistoryScreen.
+        await tester.tap(find.text('Go to Order History'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(OrderHistoryScreen), findsOneWidget);
+        expect(find.text('Placed'), findsOneWidget);
+        expect(find.text('₹12,500'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'OrderHistoryScreen shows orders newest-first and opens OrderDetailScreen on tap',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      await firestore.collection('orders').doc('order-older').set({
-        'userId': 'cust-1',
-        'userName': 'Garvit',
-        'role': 'customer',
-        'items': [
-          {
-            'productId': 'p1',
-            'name': 'Older Filter',
-            'imageUrl': '',
-            'price': 500,
-            'quantity': 1,
-          }
-        ],
-        'subtotal': 500,
-        'total': 500,
-        'address': _sampleAddress.toMap(),
-        'paymentMethod': 'COD',
-        'status': 'Delivered',
-        'createdAt': Timestamp.fromDate(DateTime(2026, 11, 20)),
-      });
-      await firestore.collection('orders').doc('order-newer').set({
-        'userId': 'cust-1',
-        'userName': 'Garvit',
-        'role': 'customer',
-        'items': [
-          {
-            'productId': 'p1',
-            'name': 'AquaPure RO+UV 8L Purifier',
-            'imageUrl': '',
-            'price': 12500,
-            'quantity': 1,
-          }
-        ],
-        'subtotal': 12500,
-        'total': 12500,
-        'address': _sampleAddress.toMap(),
-        'paymentMethod': 'COD',
-        'status': 'Shipped',
-        'createdAt': Timestamp.fromDate(DateTime(2026, 12, 1)),
-      });
-      await firestore.collection('orders').doc('other-user-order').set({
-        'userId': 'someone-else',
-        'userName': 'Other',
-        'role': 'customer',
-        'items': [],
-        'subtotal': 999,
-        'total': 999,
-        'address': _sampleAddress.toMap(),
-        'paymentMethod': 'COD',
-        'status': 'Placed',
-        'createdAt': Timestamp.fromDate(DateTime(2026, 12, 2)),
-      });
+      'OrderHistoryScreen shows orders newest-first and opens OrderDetailScreen on tap',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        await firestore.collection('orders').doc('order-older').set({
+          'userId': 'cust-1',
+          'userName': 'Garvit',
+          'role': 'customer',
+          'items': [
+            {
+              'productId': 'p1',
+              'name': 'Older Filter',
+              'imageUrl': '',
+              'price': 500,
+              'quantity': 1,
+            },
+          ],
+          'subtotal': 500,
+          'total': 500,
+          'address': _sampleAddress.toMap(),
+          'paymentMethod': 'COD',
+          'status': 'Delivered',
+          'createdAt': Timestamp.fromDate(DateTime(2026, 11, 20)),
+        });
+        await firestore.collection('orders').doc('order-newer').set({
+          'userId': 'cust-1',
+          'userName': 'Garvit',
+          'role': 'customer',
+          'items': [
+            {
+              'productId': 'p1',
+              'name': 'AquaPure RO+UV 8L Purifier',
+              'imageUrl': '',
+              'price': 12500,
+              'quantity': 1,
+            },
+          ],
+          'subtotal': 12500,
+          'total': 12500,
+          'address': _sampleAddress.toMap(),
+          'paymentMethod': 'COD',
+          'status': 'Shipped',
+          'createdAt': Timestamp.fromDate(DateTime(2026, 12, 1)),
+        });
+        await firestore.collection('orders').doc('other-user-order').set({
+          'userId': 'someone-else',
+          'userName': 'Other',
+          'role': 'customer',
+          'items': [],
+          'subtotal': 999,
+          'total': 999,
+          'address': _sampleAddress.toMap(),
+          'paymentMethod': 'COD',
+          'status': 'Placed',
+          'createdAt': Timestamp.fromDate(DateTime(2026, 12, 2)),
+        });
 
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: authProvider,
-          cartProvider: CartProvider(),
+        final authProvider = await _signedInAuth(
           firestore: firestore,
-          home: const OrderHistoryScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
 
-      // Other user's order must not appear.
-      expect(find.text('₹999'), findsNothing);
-      expect(find.text('Order #ORDER-NE'), findsOneWidget);
-      expect(find.text('Order #ORDER-OL'), findsOneWidget);
-      expect(find.text('Shipped'), findsOneWidget);
-      expect(find.text('Delivered'), findsOneWidget);
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: authProvider,
+            cartProvider: CartProvider(),
+            firestore: firestore,
+            home: const OrderHistoryScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Newer order appears above older order.
-      final newerTop = tester.getTopLeft(find.text('Order #ORDER-NE')).dy;
-      final olderTop = tester.getTopLeft(find.text('Order #ORDER-OL')).dy;
-      expect(newerTop, lessThan(olderTop));
+        // Other user's order must not appear.
+        expect(find.text('₹999'), findsNothing);
+        expect(find.text('Order #ORDER-NE'), findsOneWidget);
+        expect(find.text('Order #ORDER-OL'), findsOneWidget);
+        expect(find.text('Shipped'), findsOneWidget);
+        expect(find.text('Delivered'), findsOneWidget);
 
-      // Tapping opens OrderDetailScreen.
-      await tester.tap(find.text('Order #ORDER-NE'));
-      await tester.pumpAndSettle();
+        // Newer order appears above older order.
+        final newerTop = tester.getTopLeft(find.text('Order #ORDER-NE')).dy;
+        final olderTop = tester.getTopLeft(find.text('Order #ORDER-OL')).dy;
+        expect(newerTop, lessThan(olderTop));
 
-      expect(find.byType(OrderDetailScreen), findsOneWidget);
-      expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
-      expect(find.text('12 MG Road'), findsOneWidget);
-      expect(find.text('Jaipur - 302001'), findsOneWidget);
-    });
+        // Tapping opens OrderDetailScreen.
+        await tester.tap(find.text('Order #ORDER-NE'));
+        await tester.pumpAndSettle();
 
-    testWidgets('CustomerHome and DealerHome expose My Orders navigation',
-        (tester) async {
+        expect(find.byType(OrderDetailScreen), findsOneWidget);
+        expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
+        expect(find.text('12 MG Road'), findsOneWidget);
+        expect(find.text('Jaipur - 302001'), findsOneWidget);
+      },
+    );
+
+    testWidgets('CustomerHome and DealerHome expose My Orders navigation', (
+      tester,
+    ) async {
       final firestore = FakeFirebaseFirestore();
       final custAuth = await _signedInAuth(
         firestore: firestore,

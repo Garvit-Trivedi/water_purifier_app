@@ -2,10 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Displays inline authentication error feedback in a Material 3 container.
 class AuthErrorBanner extends StatelessWidget {
-  const AuthErrorBanner({
-    super.key,
-    required this.message,
-  });
+  const AuthErrorBanner({super.key, required this.message});
 
   final String message;
 
@@ -32,9 +29,9 @@ class AuthErrorBanner extends StatelessWidget {
             child: Text(
               message,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.onErrorContainer,
-                    fontWeight: FontWeight.w500,
-                  ),
+                color: colors.onErrorContainer,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -42,4 +39,3 @@ class AuthErrorBanner extends StatelessWidget {
     );
   }
 }
-

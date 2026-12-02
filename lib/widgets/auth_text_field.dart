@@ -69,11 +69,8 @@ class _AuthTextFieldState extends State<AuthTextField> {
             : null,
         filled: true,
         fillColor: colors.surfaceContainerLowest,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }
 }
-

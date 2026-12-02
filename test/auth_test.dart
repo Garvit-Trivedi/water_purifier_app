@@ -77,15 +77,10 @@ Widget _wrapApp({
 
 void main() {
   group('AuthService (fake_cloud_firestore + firebase_auth_mocks)', () {
-    test(
-        '1. Registering as customer saves users/{uid} with role=customer and approved=true',
-        () async {
+    test('1. Registering as customer saves users/{uid} with role=customer and approved=true', () async {
       final mockAuth = _PasswordCheckingMockAuth();
       final fakeFirestore = FakeFirebaseFirestore();
-      final authService = AuthService(
-        auth: mockAuth,
-        firestore: fakeFirestore,
-      );
+      final authService = AuthService(auth: mockAuth, firestore: fakeFirestore);
 
       final user = await authService.register(
         name: 'Alice Customer',
@@ -103,15 +98,10 @@ void main() {
       expect(doc.data()?['createdAt'], isNotNull);
     });
 
-    test(
-        '2. Registering as dealer saves users/{uid} with role=dealer and approved=false',
-        () async {
+    test('2. Registering as dealer saves users/{uid} with role=dealer and approved=false', () async {
       final mockAuth = _PasswordCheckingMockAuth();
       final fakeFirestore = FakeFirebaseFirestore();
-      final authService = AuthService(
-        auth: mockAuth,
-        firestore: fakeFirestore,
-      );
+      final authService = AuthService(auth: mockAuth, firestore: fakeFirestore);
 
       final user = await authService.register(
         name: 'Bob Dealer',
@@ -126,15 +116,10 @@ void main() {
       expect(doc.data()?['approved'], isFalse);
     });
 
-    test(
-        '3. Login with correct credentials succeeds; wrong password throws AuthServiceException',
-        () async {
+    test('3. Login with correct credentials succeeds; wrong password throws AuthServiceException', () async {
       final mockAuth = _PasswordCheckingMockAuth();
       final fakeFirestore = FakeFirebaseFirestore();
-      final authService = AuthService(
-        auth: mockAuth,
-        firestore: fakeFirestore,
-      );
+      final authService = AuthService(auth: mockAuth, firestore: fakeFirestore);
 
       await authService.register(
         name: 'Alice',
@@ -162,10 +147,7 @@ void main() {
     test('4. getUserData returns correct role and approved values', () async {
       final mockAuth = MockFirebaseAuth();
       final fakeFirestore = FakeFirebaseFirestore();
-      final authService = AuthService(
-        auth: mockAuth,
-        firestore: fakeFirestore,
-      );
+      final authService = AuthService(auth: mockAuth, firestore: fakeFirestore);
 
       await fakeFirestore.collection('users').doc('cust-1').set({
         'name': 'Customer One',
@@ -195,8 +177,9 @@ void main() {
   });
 
   group('AuthGate & RegisterScreen widget tests', () {
-    testWidgets('5. AuthGate shows LoginScreen when logged out',
-        (tester) async {
+    testWidgets('5. AuthGate shows LoginScreen when logged out', (
+      tester,
+    ) async {
       final mockAuth = MockFirebaseAuth(signedIn: false);
       final fakeFirestore = FakeFirebaseFirestore();
       final authProvider = AuthProvider(
@@ -216,8 +199,9 @@ void main() {
       expect(find.byType(LoginScreen), findsOneWidget);
     });
 
-    testWidgets('6. AuthGate shows CustomerHome for a customer',
-        (tester) async {
+    testWidgets('6. AuthGate shows CustomerHome for a customer', (
+      tester,
+    ) async {
       final mockUser = MockUser(uid: 'cust-1', email: 'c1@example.com');
       final mockAuth = MockFirebaseAuth(signedIn: true, mockUser: mockUser);
       final fakeFirestore = FakeFirebaseFirestore();
@@ -245,8 +229,9 @@ void main() {
       expect(find.byType(CustomerHome), findsOneWidget);
     });
 
-    testWidgets('7. AuthGate shows DealerHome for an approved dealer',
-        (tester) async {
+    testWidgets('7. AuthGate shows DealerHome for an approved dealer', (
+      tester,
+    ) async {
       final mockUser = MockUser(uid: 'deal-ok', email: 'd@example.com');
       final mockAuth = MockFirebaseAuth(signedIn: true, mockUser: mockUser);
       final fakeFirestore = FakeFirebaseFirestore();
@@ -275,124 +260,127 @@ void main() {
     });
 
     testWidgets(
-        '8. AuthGate shows PendingApprovalScreen for an unapproved dealer',
-        (tester) async {
-      final mockUser = MockUser(uid: 'deal-wait', email: 'dw@example.com');
-      final mockAuth = MockFirebaseAuth(signedIn: true, mockUser: mockUser);
-      final fakeFirestore = FakeFirebaseFirestore();
-      await fakeFirestore.collection('users').doc('deal-wait').set({
-        'name': 'Pending Dealer',
-        'email': 'dw@example.com',
-        'role': 'dealer',
-        'approved': false,
-      });
+      '8. AuthGate shows PendingApprovalScreen for an unapproved dealer',
+      (tester) async {
+        final mockUser = MockUser(uid: 'deal-wait', email: 'dw@example.com');
+        final mockAuth = MockFirebaseAuth(signedIn: true, mockUser: mockUser);
+        final fakeFirestore = FakeFirebaseFirestore();
+        await fakeFirestore.collection('users').doc('deal-wait').set({
+          'name': 'Pending Dealer',
+          'email': 'dw@example.com',
+          'role': 'dealer',
+          'approved': false,
+        });
 
-      final authProvider = AuthProvider(
-        authService: AuthService(auth: mockAuth, firestore: fakeFirestore),
-      );
-      addTearDown(authProvider.dispose);
+        final authProvider = AuthProvider(
+          authService: AuthService(auth: mockAuth, firestore: fakeFirestore),
+        );
+        addTearDown(authProvider.dispose);
 
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: authProvider,
-          firestore: fakeFirestore,
-          home: const AuthGate(),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: authProvider,
+            firestore: fakeFirestore,
+            home: const AuthGate(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(PendingApprovalScreen), findsOneWidget);
-      expect(find.text('Log Out'), findsOneWidget);
-    });
-
-    testWidgets(
-        '9. RegisterScreen shows validation errors for empty name, invalid email, and short password',
-        (tester) async {
-      final mockAuth = MockFirebaseAuth(signedIn: false);
-      final fakeFirestore = FakeFirebaseFirestore();
-      final authProvider = AuthProvider(
-        authService: AuthService(auth: mockAuth, firestore: fakeFirestore),
-      );
-      addTearDown(authProvider.dispose);
-
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: authProvider,
-          firestore: fakeFirestore,
-          home: const RegisterScreen(),
-        ),
-      );
-
-      // Enter invalid email and short password while leaving name empty.
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email'),
-        'not-an-email',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Password'),
-        '12345',
-      );
-
-      await tester.ensureVisible(find.text('Register as Customer'));
-      await tester.tap(find.text('Register as Customer'));
-      await tester.pump();
-
-      expect(find.text('Name is required'), findsOneWidget);
-      expect(find.text('Enter a valid email'), findsOneWidget);
-      expect(
-        find.text('Password must be at least 6 characters'),
-        findsOneWidget,
-      );
-    });
+        expect(find.byType(PendingApprovalScreen), findsOneWidget);
+        expect(find.text('Log Out'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'QA: Double-tapping Register button while submitting triggers only one registration',
-        (tester) async {
-      final mockAuth = _SlowRegisterMockAuth();
-      final fakeFirestore = FakeFirebaseFirestore();
-      final authProvider = AuthProvider(
-        authService: AuthService(auth: mockAuth, firestore: fakeFirestore),
-      );
-      addTearDown(authProvider.dispose);
+      '9. RegisterScreen shows validation errors for empty name, invalid email, and short password',
+      (tester) async {
+        final mockAuth = MockFirebaseAuth(signedIn: false);
+        final fakeFirestore = FakeFirebaseFirestore();
+        final authProvider = AuthProvider(
+          authService: AuthService(auth: mockAuth, firestore: fakeFirestore),
+        );
+        addTearDown(authProvider.dispose);
 
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: authProvider,
-          firestore: fakeFirestore,
-          home: const RegisterScreen(),
-        ),
-      );
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: authProvider,
+            firestore: fakeFirestore,
+            home: const RegisterScreen(),
+          ),
+        );
 
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Full Name'),
-        'Alice',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email'),
-        'alice@example.com',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Password'),
-        'secret123',
-      );
+        // Enter invalid email and short password while leaving name empty.
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Email'),
+          'not-an-email',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Password'),
+          '12345',
+        );
 
-      final buttonFinder = find.text('Register as Customer');
-      await tester.ensureVisible(buttonFinder);
-      await tester.tap(buttonFinder);
-      await tester.pump();
+        await tester.ensureVisible(find.text('Register as Customer'));
+        await tester.tap(find.text('Register as Customer'));
+        await tester.pump();
 
-      // While submitting, calling register again must be ignored.
-      final secondAttempt = await authProvider.register(
-        name: 'Alice',
-        email: 'alice@example.com',
-        password: 'secret123',
-        role: UserRole.customer,
-      );
-      expect(secondAttempt, isFalse);
+        expect(find.text('Name is required'), findsOneWidget);
+        expect(find.text('Enter a valid email'), findsOneWidget);
+        expect(
+          find.text('Password must be at least 6 characters'),
+          findsOneWidget,
+        );
+      },
+    );
 
-      await tester.pumpAndSettle();
-      expect(mockAuth.createCalls, 1);
-    });
+    testWidgets(
+      'QA: Double-tapping Register button while submitting triggers only one registration',
+      (tester) async {
+        final mockAuth = _SlowRegisterMockAuth();
+        final fakeFirestore = FakeFirebaseFirestore();
+        final authProvider = AuthProvider(
+          authService: AuthService(auth: mockAuth, firestore: fakeFirestore),
+        );
+        addTearDown(authProvider.dispose);
+
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: authProvider,
+            firestore: fakeFirestore,
+            home: const RegisterScreen(),
+          ),
+        );
+
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Full Name'),
+          'Alice',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Email'),
+          'alice@example.com',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Password'),
+          'secret123',
+        );
+
+        final buttonFinder = find.text('Register as Customer');
+        await tester.ensureVisible(buttonFinder);
+        await tester.tap(buttonFinder);
+        await tester.pump();
+
+        // While submitting, calling register again must be ignored.
+        final secondAttempt = await authProvider.register(
+          name: 'Alice',
+          email: 'alice@example.com',
+          password: 'secret123',
+          role: UserRole.customer,
+        );
+        expect(secondAttempt, isFalse);
+
+        await tester.pumpAndSettle();
+        expect(mockAuth.createCalls, 1);
+      },
+    );
 
     test('QA: UserRole.fromString normalizes case and whitespace', () {
       expect(UserRole.fromString('Dealer'), UserRole.dealer);

@@ -77,9 +77,7 @@ Widget _wrapApp({
 
 void main() {
   group('CartProvider business rules', () {
-    test(
-        'locks retailPrice for customer (min 1) and wholesalePrice for dealer (min 10)',
-        () {
+    test('locks retailPrice for customer (min 1) and wholesalePrice for dealer (min 10)', () {
       final customerCart = CartProvider();
       final addCust = customerCart.addItem(_purifier, role: UserRole.customer);
       expect(addCust.success, isTrue);
@@ -104,8 +102,10 @@ void main() {
     test('blocks adding or increasing beyond product stock', () {
       final cart = CartProvider();
       // Dealer minimum is 10, so stock=5 must be blocked.
-      final dealerBlocked =
-          cart.addItem(_lowStockPurifier, role: UserRole.dealer);
+      final dealerBlocked = cart.addItem(
+        _lowStockPurifier,
+        role: UserRole.dealer,
+      );
       expect(dealerBlocked.success, isFalse);
       expect(dealerBlocked.message, contains('10'));
       expect(cart.isEmpty, isTrue);
@@ -118,20 +118,22 @@ void main() {
         );
       }
       expect(cart.totalItems, 5);
-      final overStock =
-          cart.addItem(_lowStockPurifier, role: UserRole.customer);
+      final overStock = cart.addItem(
+        _lowStockPurifier,
+        role: UserRole.customer,
+      );
       expect(overStock.success, isFalse);
       expect(cart.increaseQty(_lowStockPurifier.id).success, isFalse);
       expect(cart.totalItems, 5);
     });
 
-    test(
-        'enforces dealer minimum 10 and customer minimum 1 on decreaseQty, plus remove/clear',
-        () {
+    test('enforces dealer minimum 10 and customer minimum 1 on decreaseQty, plus remove/clear', () {
       final dealerCart = CartProvider();
       dealerCart.addItem(_purifier, role: UserRole.dealer);
-      final below10 =
-          dealerCart.decreaseQty(_purifier.id, role: UserRole.dealer);
+      final below10 = dealerCart.decreaseQty(
+        _purifier.id,
+        role: UserRole.dealer,
+      );
       expect(below10.success, isFalse);
       expect(below10.message, contains('10'));
       expect(dealerCart.totalItems, 10);
@@ -149,7 +151,10 @@ void main() {
 
       final custCart = CartProvider();
       custCart.addItem(_purifier, role: UserRole.customer);
-      final below1 = custCart.decreaseQty(_purifier.id, role: UserRole.customer);
+      final below1 = custCart.decreaseQty(
+        _purifier.id,
+        role: UserRole.customer,
+      );
       expect(below1.success, isFalse);
       expect(custCart.totalItems, 1);
 
@@ -157,9 +162,7 @@ void main() {
       expect(custCart.isEmpty, isTrue);
     });
 
-    test(
-        'preserves locked price on subsequent addItem and computes multi-item subtotal accurately',
-        () {
+    test('preserves locked price on subsequent addItem and computes multi-item subtotal accurately', () {
       final cart = CartProvider();
       // Add purifier at original retail price 12500.
       cart.addItem(_purifier, role: UserRole.customer, quantity: 2);
@@ -186,145 +189,148 @@ void main() {
 
   group('Cart UI & AppBar integration', () {
     testWidgets(
-        'CustomerHome and DealerHome show Cart icon with live badge count',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      final cartProvider = CartProvider();
+      'CustomerHome and DealerHome show Cart icon with live badge count',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        final cartProvider = CartProvider();
 
-      final custAuth = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(custAuth.dispose);
-
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: custAuth,
-          cartProvider: cartProvider,
+        final custAuth = await _signedInAuth(
           firestore: firestore,
-          home: const CustomerHome(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(custAuth.dispose);
 
-      expect(find.byIcon(Icons.shopping_cart_outlined), findsOneWidget);
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: custAuth,
+            cartProvider: cartProvider,
+            firestore: firestore,
+            home: const CustomerHome(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      cartProvider.addItem(_purifier, role: UserRole.customer);
-      await tester.pump();
-      expect(find.text('1'), findsOneWidget);
+        expect(find.byIcon(Icons.shopping_cart_outlined), findsOneWidget);
 
-      // DealerHome AppBar also shows Cart icon with count badge.
-      final dealerCart = CartProvider();
-      dealerCart.addItem(_purifier, role: UserRole.dealer);
-      final dealerAuth = await _signedInAuth(
-        firestore: firestore,
-        uid: 'deal-1',
-        role: 'dealer',
-      );
-      addTearDown(dealerAuth.dispose);
+        cartProvider.addItem(_purifier, role: UserRole.customer);
+        await tester.pump();
+        expect(find.text('1'), findsOneWidget);
 
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: dealerAuth,
-          cartProvider: dealerCart,
+        // DealerHome AppBar also shows Cart icon with count badge.
+        final dealerCart = CartProvider();
+        dealerCart.addItem(_purifier, role: UserRole.dealer);
+        final dealerAuth = await _signedInAuth(
           firestore: firestore,
-          home: const DealerHome(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'deal-1',
+          role: 'dealer',
+        );
+        addTearDown(dealerAuth.dispose);
 
-      expect(find.byIcon(Icons.shopping_cart_outlined), findsOneWidget);
-      expect(find.text('10'), findsOneWidget);
-    });
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: dealerAuth,
+            cartProvider: dealerCart,
+            firestore: firestore,
+            home: const DealerHome(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.shopping_cart_outlined), findsOneWidget);
+        expect(find.text('10'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'ProductDetailScreen Add to Cart adds item to CartProvider and shows SnackBar',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      final cartProvider = CartProvider();
-      final dealerAuth = await _signedInAuth(
-        firestore: firestore,
-        uid: 'deal-1',
-        role: 'dealer',
-      );
-      addTearDown(dealerAuth.dispose);
-
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: dealerAuth,
-          cartProvider: cartProvider,
+      'ProductDetailScreen Add to Cart adds item to CartProvider and shows SnackBar',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        final cartProvider = CartProvider();
+        final dealerAuth = await _signedInAuth(
           firestore: firestore,
-          home: const ProductDetailScreen(product: _purifier),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'deal-1',
+          role: 'dealer',
+        );
+        addTearDown(dealerAuth.dispose);
 
-      await tester.tap(find.text('Add to Cart'));
-      await tester.pump();
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: dealerAuth,
+            cartProvider: cartProvider,
+            firestore: firestore,
+            home: const ProductDetailScreen(product: _purifier),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(cartProvider.totalItems, 10);
-      expect(cartProvider.subtotal, 95000);
-      expect(
-        find.text('Added 10 × "AquaPure RO+UV 8L Purifier" to cart'),
-        findsOneWidget,
-      );
-    });
+        await tester.tap(find.text('Add to Cart'));
+        await tester.pump();
+
+        expect(cartProvider.totalItems, 10);
+        expect(cartProvider.subtotal, 95000);
+        expect(
+          find.text('Added 10 × "AquaPure RO+UV 8L Purifier" to cart'),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets(
-        'CartScreen shows empty state, +/- controls, dealer min-10 warning, subtotal, and swipe to delete',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      final cartProvider = CartProvider();
-      final dealerAuth = await _signedInAuth(
-        firestore: firestore,
-        uid: 'deal-1',
-        role: 'dealer',
-      );
-      addTearDown(dealerAuth.dispose);
-
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: dealerAuth,
-          cartProvider: cartProvider,
+      'CartScreen shows empty state, +/- controls, dealer min-10 warning, subtotal, and swipe to delete',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        final cartProvider = CartProvider();
+        final dealerAuth = await _signedInAuth(
           firestore: firestore,
-          home: const CartScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'deal-1',
+          role: 'dealer',
+        );
+        addTearDown(dealerAuth.dispose);
 
-      expect(find.text('Your cart is empty'), findsOneWidget);
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: dealerAuth,
+            cartProvider: cartProvider,
+            firestore: firestore,
+            home: const CartScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      cartProvider.addItem(_purifier, role: UserRole.dealer);
-      await tester.pumpAndSettle();
+        expect(find.text('Your cart is empty'), findsOneWidget);
 
-      expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
-      expect(find.text('₹9,500 each'), findsOneWidget);
-      expect(find.text('₹95,000'), findsNWidgets(2)); // line total + subtotal
-      expect(find.text('Checkout'), findsOneWidget);
+        cartProvider.addItem(_purifier, role: UserRole.dealer);
+        await tester.pumpAndSettle();
 
-      // Tapping '-' at qty 10 shows clear dealer minimum message.
-      await tester.tap(find.byIcon(Icons.remove_rounded));
-      await tester.pump();
-      expect(
-        find.textContaining('Minimum quantity for dealers is 10'),
-        findsOneWidget,
-      );
-      expect(cartProvider.totalItems, 10);
+        expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
+        expect(find.text('₹9,500 each'), findsOneWidget);
+        expect(find.text('₹95,000'), findsNWidgets(2)); // line total + subtotal
+        expect(find.text('Checkout'), findsOneWidget);
 
-      // Tapping '+' increases to 11.
-      await tester.tap(find.byIcon(Icons.add_rounded));
-      await tester.pump();
-      expect(cartProvider.totalItems, 11);
+        // Tapping '-' at qty 10 shows clear dealer minimum message.
+        await tester.tap(find.byIcon(Icons.remove_rounded));
+        await tester.pump();
+        expect(
+          find.textContaining('Minimum quantity for dealers is 10'),
+          findsOneWidget,
+        );
+        expect(cartProvider.totalItems, 10);
 
-      // Swipe to delete removes the item and returns to empty state.
-      await tester.drag(
-        find.byKey(const ValueKey<String>('p1')),
-        const Offset(-500, 0),
-      );
-      await tester.pumpAndSettle();
-      expect(cartProvider.isEmpty, isTrue);
-      expect(find.text('Your cart is empty'), findsOneWidget);
-    });
+        // Tapping '+' increases to 11.
+        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.pump();
+        expect(cartProvider.totalItems, 11);
+
+        // Swipe to delete removes the item and returns to empty state.
+        await tester.drag(
+          find.byKey(const ValueKey<String>('p1')),
+          const Offset(-500, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(cartProvider.isEmpty, isTrue);
+        expect(find.text('Your cart is empty'), findsOneWidget);
+      },
+    );
   });
 }

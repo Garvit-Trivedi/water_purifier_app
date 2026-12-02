@@ -1,21 +1,21 @@
 import 'package:flutter/foundation.dart';
 
+import '../config/constants.dart';
 import '../models/app_user.dart';
 import '../models/cart_item.dart';
 import '../models/product.dart';
 
 /// Result returned by cart mutations so the UI can show clear user feedback.
 class CartActionResult {
-  const CartActionResult._({
-    required this.success,
-    required this.message,
-  });
+  const CartActionResult._({required this.success, required this.message});
 
+  /// Creates a successful [CartActionResult] with a display [message].
   const CartActionResult.ok(String message)
-      : this._(success: true, message: message);
+    : this._(success: true, message: message);
 
+  /// Creates a failed [CartActionResult] with an error [message].
   const CartActionResult.error(String message)
-      : this._(success: false, message: message);
+    : this._(success: false, message: message);
 
   final bool success;
   final String message;
@@ -24,8 +24,8 @@ class CartActionResult {
 /// Manages shopping cart state, enforcing role-based price locking, stock limits,
 /// and dealer bulk minimum quantities.
 class CartProvider extends ChangeNotifier {
-  static const int dealerMinQuantity = 10;
-  static const int customerMinQuantity = 1;
+  static const int dealerMinQuantity = AppDefaults.dealerMinOrderQty;
+  static const int customerMinQuantity = AppDefaults.customerMinOrderQty;
 
   final Map<String, CartItem> _items = <String, CartItem>{};
 
@@ -40,6 +40,7 @@ class CartProvider extends ChangeNotifier {
   double get subtotal =>
       _items.values.fold(0.0, (sum, item) => sum + item.lineTotal);
 
+  /// Whether the cart currently has no items.
   bool get isEmpty => _items.isEmpty;
 
   /// Adds [product] to the cart using a unit price locked to [role].
@@ -186,4 +187,3 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
-

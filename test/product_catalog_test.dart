@@ -103,43 +103,42 @@ Widget _wrapWithProviders({
 void main() {
   group('Product catalog QA & edge-case tests (fake_cloud_firestore)', () {
     testWidgets(
-        '1. Seed 5 sample products (one per category) and verify catalog grid shows all 5',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      await _seedFiveCategoryProducts(firestore);
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          authProvider: authProvider,
+      '1. Seed 5 sample products (one per category) and verify catalog grid shows all 5',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        await _seedFiveCategoryProducts(firestore);
+        final authProvider = await _signedInAuth(
           firestore: firestore,
-          home: const CustomerCatalogScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
 
-      // Scroll slightly if needed so all 5 cards are built in GridView.
-      expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
-      expect(find.text('ChillPure Hot & Cold Dispenser'), findsOneWidget);
-      expect(find.text('Kemflo 100 GPD Booster Pump'), findsOneWidget);
-      expect(find.text('PureSpun Sediment Filter'), findsOneWidget);
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            authProvider: authProvider,
+            firestore: firestore,
+            home: const CustomerCatalogScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('VoltSafe 24V SMPS Adapter'),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
-      expect(find.text('VoltSafe 24V SMPS Adapter'), findsOneWidget);
-    });
+        // Scroll slightly if needed so all 5 cards are built in GridView.
+        expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
+        expect(find.text('ChillPure Hot & Cold Dispenser'), findsOneWidget);
+        expect(find.text('Kemflo 100 GPD Booster Pump'), findsOneWidget);
+        expect(find.text('PureSpun Sediment Filter'), findsOneWidget);
 
-    test(
-        '2. Product.fromFirestore handles price stored as int and as double without crashing',
-        () async {
+        await tester.scrollUntilVisible(
+          find.text('VoltSafe 24V SMPS Adapter'),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.text('VoltSafe 24V SMPS Adapter'), findsOneWidget);
+      },
+    );
+
+    test('2. Product.fromFirestore handles price stored as int and as double without crashing', () async {
       final firestore = FakeFirebaseFirestore();
       await firestore.collection('products').doc('int-doc').set({
         'name': 'Int Price Purifier',
@@ -154,9 +153,14 @@ void main() {
         'stock': 10,
       });
 
-      final intDoc = await firestore.collection('products').doc('int-doc').get();
-      final doubleDoc =
-          await firestore.collection('products').doc('double-doc').get();
+      final intDoc = await firestore
+          .collection('products')
+          .doc('int-doc')
+          .get();
+      final doubleDoc = await firestore
+          .collection('products')
+          .doc('double-doc')
+          .get();
 
       final pInt = Product.fromFirestore(intDoc);
       final pDouble = Product.fromFirestore(doubleDoc);
@@ -168,124 +172,126 @@ void main() {
     });
 
     testWidgets(
-        '3. Product with missing imageUrl shows a placeholder icon instead of crashing',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      await firestore.collection('products').doc('no-img').set({
-        'name': 'No Image Purifier',
-        'category': 'Purifiers',
-        'retailPrice': 10000,
-        'wholesalePrice': 8000,
-        'stock': 5,
-      });
-      final doc = await firestore.collection('products').doc('no-img').get();
-      final product = Product.fromFirestore(doc);
+      '3. Product with missing imageUrl shows a placeholder icon instead of crashing',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        await firestore.collection('products').doc('no-img').set({
+          'name': 'No Image Purifier',
+          'category': 'Purifiers',
+          'retailPrice': 10000,
+          'wholesalePrice': 8000,
+          'stock': 5,
+        });
+        final doc = await firestore.collection('products').doc('no-img').get();
+        final product = Product.fromFirestore(doc);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 220,
-              height: 280,
-              child: ProductCard(
-                product: product,
-                userRole: UserRole.customer,
-                onTap: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 220,
+                height: 280,
+                child: ProductCard(
+                  product: product,
+                  userRole: UserRole.customer,
+                  onTap: () {},
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byIcon(Icons.water_drop_outlined), findsOneWidget);
-    });
-
-    test('4. Product with missing description shows empty string, not null',
-        () async {
-      final firestore = FakeFirebaseFirestore();
-      await firestore.collection('products').doc('no-desc').set({
-        'name': 'Minimal Purifier',
-        'retailPrice': 5000,
-        'wholesalePrice': 4000,
-        'stock': 10,
-      });
-
-      final doc = await firestore.collection('products').doc('no-desc').get();
-      final product = Product.fromFirestore(doc);
-
-      expect(product.description, '');
-      expect(product.description, isNot('null'));
-    });
-
-    testWidgets(
-        '5. Customer sees retailPrice and dealer sees wholesalePrice on both ProductCard and ProductDetailScreen',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      await _seedFiveCategoryProducts(firestore);
-
-      final customerAuth = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(customerAuth.dispose);
-
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          authProvider: customerAuth,
-          firestore: firestore,
-          home: const CustomerCatalogScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Customer sees retailPrice on ProductCard
-      expect(find.text('₹12,500'), findsOneWidget);
-      expect(find.text('₹9,500'), findsOneWidget); // FrostFlow retailPrice
-      expect(find.text('Wholesale'), findsNothing);
-
-      // Customer sees retailPrice on ProductDetailScreen
-      await tester.tap(find.text('AquaPure RO+UV 8L Purifier'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProductDetailScreen), findsOneWidget);
-      expect(find.text('₹12,500'), findsOneWidget);
-      expect(find.text('Wholesale Price'), findsNothing);
-
-      // Pop detail screen before switching to the dealer session.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-
-      // Dealer sees wholesalePrice on ProductCard and ProductDetailScreen
-      final dealerAuth = await _signedInAuth(
-        firestore: firestore,
-        uid: 'deal-1',
-        role: 'dealer',
-      );
-      addTearDown(dealerAuth.dispose);
-
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          authProvider: dealerAuth,
-          firestore: firestore,
-          home: const CustomerCatalogScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('₹9,500'), findsOneWidget); // AquaPure wholesalePrice
-      expect(find.text('₹12,500'), findsNothing);
-
-      await tester.tap(find.text('AquaPure RO+UV 8L Purifier'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProductDetailScreen), findsOneWidget);
-      expect(find.text('₹9,500'), findsOneWidget);
-      expect(find.text('Wholesale Price'), findsOneWidget);
-      expect(find.text('₹12,500'), findsNothing);
-    });
+        expect(find.byIcon(Icons.water_drop_outlined), findsOneWidget);
+      },
+    );
 
     test(
-        '6. Price formatting shows rupee symbol and thousand separators (e.g. ₹12,500)',
-        () {
+      '4. Product with missing description shows empty string, not null',
+      () async {
+        final firestore = FakeFirebaseFirestore();
+        await firestore.collection('products').doc('no-desc').set({
+          'name': 'Minimal Purifier',
+          'retailPrice': 5000,
+          'wholesalePrice': 4000,
+          'stock': 10,
+        });
+
+        final doc = await firestore.collection('products').doc('no-desc').get();
+        final product = Product.fromFirestore(doc);
+
+        expect(product.description, '');
+        expect(product.description, isNot('null'));
+      },
+    );
+
+    testWidgets(
+      '5. Customer sees retailPrice and dealer sees wholesalePrice on both ProductCard and ProductDetailScreen',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        await _seedFiveCategoryProducts(firestore);
+
+        final customerAuth = await _signedInAuth(
+          firestore: firestore,
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(customerAuth.dispose);
+
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            authProvider: customerAuth,
+            firestore: firestore,
+            home: const CustomerCatalogScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Customer sees retailPrice on ProductCard
+        expect(find.text('₹12,500'), findsOneWidget);
+        expect(find.text('₹9,500'), findsOneWidget); // FrostFlow retailPrice
+        expect(find.text('Wholesale'), findsNothing);
+
+        // Customer sees retailPrice on ProductDetailScreen
+        await tester.tap(find.text('AquaPure RO+UV 8L Purifier'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductDetailScreen), findsOneWidget);
+        expect(find.text('₹12,500'), findsOneWidget);
+        expect(find.text('Wholesale Price'), findsNothing);
+
+        // Pop detail screen before switching to the dealer session.
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        // Dealer sees wholesalePrice on ProductCard and ProductDetailScreen
+        final dealerAuth = await _signedInAuth(
+          firestore: firestore,
+          uid: 'deal-1',
+          role: 'dealer',
+        );
+        addTearDown(dealerAuth.dispose);
+
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            authProvider: dealerAuth,
+            firestore: firestore,
+            home: const CustomerCatalogScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('₹9,500'), findsOneWidget); // AquaPure wholesalePrice
+        expect(find.text('₹12,500'), findsNothing);
+
+        await tester.tap(find.text('AquaPure RO+UV 8L Purifier'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductDetailScreen), findsOneWidget);
+        expect(find.text('₹9,500'), findsOneWidget);
+        expect(find.text('Wholesale Price'), findsOneWidget);
+        expect(find.text('₹12,500'), findsNothing);
+      },
+    );
+
+    test('6. Price formatting shows rupee symbol and thousand separators (e.g. ₹12,500)', () {
       expect(Product.formatPrice(12500), '₹12,500');
       expect(Product.formatPrice(950), '₹950');
       expect(Product.formatPrice(125000), '₹1,25,000');
@@ -293,53 +299,54 @@ void main() {
     });
 
     testWidgets(
-        '7. Out-of-stock product (stock = 0) shows Out of Stock and disables Add to Cart button',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      await firestore.collection('users').doc('cust-1').set({
-        'name': 'Customer',
-        'email': 'c@example.com',
-        'role': 'customer',
-        'approved': true,
-      });
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      const outOfStock = Product(
-        id: 'p5',
-        name: 'VoltSafe 24V SMPS Adapter',
-        category: 'Spares',
-        description: 'Power supply adapter.',
-        imageUrl: '',
-        retailPrice: 600,
-        wholesalePrice: 450,
-        stock: 0,
-      );
-
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          authProvider: authProvider,
+      '7. Out-of-stock product (stock = 0) shows Out of Stock and disables Add to Cart button',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        await firestore.collection('users').doc('cust-1').set({
+          'name': 'Customer',
+          'email': 'c@example.com',
+          'role': 'customer',
+          'approved': true,
+        });
+        final authProvider = await _signedInAuth(
           firestore: firestore,
-          home: const ProductDetailScreen(product: outOfStock),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
 
-      // Both the status chip and the disabled button show 'Out of Stock'.
-      expect(find.text('Out of Stock'), findsNWidgets(2));
-      final addButton = tester.widget<FilledButton>(
-        find.byType(FilledButton),
-      );
-      expect(addButton.onPressed, isNull);
-    });
+        const outOfStock = Product(
+          id: 'p5',
+          name: 'VoltSafe 24V SMPS Adapter',
+          category: 'Spares',
+          description: 'Power supply adapter.',
+          imageUrl: '',
+          retailPrice: 600,
+          wholesalePrice: 450,
+          stock: 0,
+        );
 
-    testWidgets(
-        '8. Search for RO returns only products with RO in the name',
-        (tester) async {
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            authProvider: authProvider,
+            firestore: firestore,
+            home: const ProductDetailScreen(product: outOfStock),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Both the status chip and the disabled button show 'Out of Stock'.
+        expect(find.text('Out of Stock'), findsNWidgets(2));
+        final addButton = tester.widget<FilledButton>(
+          find.byType(FilledButton),
+        );
+        expect(addButton.onPressed, isNull);
+      },
+    );
+
+    testWidgets('8. Search for RO returns only products with RO in the name', (
+      tester,
+    ) async {
       final firestore = FakeFirebaseFirestore();
       await _seedFiveCategoryProducts(firestore);
       final authProvider = await _signedInAuth(
@@ -369,96 +376,98 @@ void main() {
     });
 
     testWidgets(
-        '9. Selecting a category chip then clearing it shows all products again',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      await _seedFiveCategoryProducts(firestore);
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          authProvider: authProvider,
+      '9. Selecting a category chip then clearing it shows all products again',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        await _seedFiveCategoryProducts(firestore);
+        final authProvider = await _signedInAuth(
           firestore: firestore,
-          home: const CustomerCatalogScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
 
-      // Select 'Pumps'
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Pumps'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProductCard), findsOneWidget);
-      expect(find.text('Kemflo 100 GPD Booster Pump'), findsOneWidget);
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            authProvider: authProvider,
+            firestore: firestore,
+            home: const CustomerCatalogScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Clear by tapping the selected 'Pumps' chip again (or 'All')
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Pumps'));
-      await tester.pumpAndSettle();
+        // Select 'Pumps'
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Pumps'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductCard), findsOneWidget);
+        expect(find.text('Kemflo 100 GPD Booster Pump'), findsOneWidget);
 
-      expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('VoltSafe 24V SMPS Adapter'),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
-      expect(find.text('VoltSafe 24V SMPS Adapter'), findsOneWidget);
-    });
+        // Clear by tapping the selected 'Pumps' chip again (or 'All')
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Pumps'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('VoltSafe 24V SMPS Adapter'),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.text('VoltSafe 24V SMPS Adapter'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        '10. Scrolling a grid of 50 products does not throw overflow errors',
-        (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+      '10. Scrolling a grid of 50 products does not throw overflow errors',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      final firestore = FakeFirebaseFirestore();
-      final categories = kProductCategories;
-      for (var i = 1; i <= 50; i++) {
-        await firestore.collection('products').doc('prod-$i').set({
-          'name': 'AquaPure RO+UV Model $i Wall Mount Purifier',
-          'category': categories[(i - 1) % categories.length],
-          'description': 'Multi-stage purification system #$i.',
-          'imageUrl': '',
-          'retailPrice': 10000 + i * 100,
-          'wholesalePrice': 7500 + i * 75,
-          'stock': 20,
-        });
-      }
+        final firestore = FakeFirebaseFirestore();
+        final categories = kProductCategories;
+        for (var i = 1; i <= 50; i++) {
+          await firestore.collection('products').doc('prod-$i').set({
+            'name': 'AquaPure RO+UV Model $i Wall Mount Purifier',
+            'category': categories[(i - 1) % categories.length],
+            'description': 'Multi-stage purification system #$i.',
+            'imageUrl': '',
+            'retailPrice': 10000 + i * 100,
+            'wholesalePrice': 7500 + i * 75,
+            'stock': 20,
+          });
+        }
 
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          authProvider: authProvider,
+        final authProvider = await _signedInAuth(
           firestore: firestore,
-          home: const CustomerCatalogScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
 
-      final gridScrollable = find.byType(Scrollable).last;
-      await tester.scrollUntilVisible(
-        find.text('AquaPure RO+UV Model 50 Wall Mount Purifier'),
-        400,
-        scrollable: gridScrollable,
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            authProvider: authProvider,
+            firestore: firestore,
+            home: const CustomerCatalogScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(
-        find.text('AquaPure RO+UV Model 50 Wall Mount Purifier'),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    });
+        final gridScrollable = find.byType(Scrollable).last;
+        await tester.scrollUntilVisible(
+          find.text('AquaPure RO+UV Model 50 Wall Mount Purifier'),
+          400,
+          scrollable: gridScrollable,
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('AquaPure RO+UV Model 50 Wall Mount Purifier'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

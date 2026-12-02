@@ -112,8 +112,10 @@ void main() {
         'stock': 7,
       });
 
-      final doc =
-          await fakeFirestore.collection('products').doc('prod-123').get();
+      final doc = await fakeFirestore
+          .collection('products')
+          .doc('prod-123')
+          .get();
       final product = Product.fromFirestore(doc);
 
       expect(product.id, 'prod-123');
@@ -126,84 +128,87 @@ void main() {
       expect(product.stock, 7);
     });
 
-    test('11. ProductService stream returns all products from products collection',
-        () async {
-      final fakeFirestore = FakeFirebaseFirestore();
-      await _seedProducts(fakeFirestore);
+    test(
+      '11. ProductService stream returns all products from products collection',
+      () async {
+        final fakeFirestore = FakeFirebaseFirestore();
+        await _seedProducts(fakeFirestore);
 
-      final service = ProductService(firestore: fakeFirestore);
-      final products = await service.streamProducts().first;
+        final service = ProductService(firestore: fakeFirestore);
+        final products = await service.streamProducts().first;
 
-      expect(products.length, 5);
-      expect(
-        products.map((p) => p.name),
-        containsAll([
-          'AquaPure RO+UV',
-          'CoolFlow Dispenser',
-          'AquaBoost Booster Pump',
-          'Carbon Block Filter',
-          'Float Valve Kit',
-        ]),
-      );
-    });
+        expect(products.length, 5);
+        expect(
+          products.map((p) => p.name),
+          containsAll([
+            'AquaPure RO+UV',
+            'CoolFlow Dispenser',
+            'AquaBoost Booster Pump',
+            'Carbon Block Filter',
+            'Float Valve Kit',
+          ]),
+        );
+      },
+    );
   });
 
   group('ProductCard, Catalog filters & ProductDetailScreen', () {
     testWidgets(
-        '12. ProductCard shows retailPrice for customer and wholesalePrice for dealer',
-        (tester) async {
-      const sample = Product(
-        id: 'p1',
-        name: 'AquaPure RO+UV',
-        category: 'Purifiers',
-        description: 'RO purifier',
-        imageUrl: '',
-        retailPrice: 15000,
-        wholesalePrice: 11500,
-        stock: 10,
-      );
+      '12. ProductCard shows retailPrice for customer and wholesalePrice for dealer',
+      (tester) async {
+        const sample = Product(
+          id: 'p1',
+          name: 'AquaPure RO+UV',
+          category: 'Purifiers',
+          description: 'RO purifier',
+          imageUrl: '',
+          retailPrice: 15000,
+          wholesalePrice: 11500,
+          stock: 10,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 220,
-              height: 300,
-              child: ProductCard(
-                product: sample,
-                userRole: UserRole.customer,
-                onTap: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 220,
+                height: 300,
+                child: ProductCard(
+                  product: sample,
+                  userRole: UserRole.customer,
+                  onTap: () {},
+                ),
               ),
             ),
           ),
-        ),
-      );
-      expect(find.text('₹15,000'), findsOneWidget);
-      expect(find.text('₹11,500'), findsNothing);
+        );
+        expect(find.text('₹15,000'), findsOneWidget);
+        expect(find.text('₹11,500'), findsNothing);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 220,
-              height: 300,
-              child: ProductCard(
-                product: sample,
-                userRole: UserRole.dealer,
-                onTap: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 220,
+                height: 300,
+                child: ProductCard(
+                  product: sample,
+                  userRole: UserRole.dealer,
+                  onTap: () {},
+                ),
               ),
             ),
           ),
-        ),
-      );
-      expect(find.text('₹11,500'), findsOneWidget);
-      expect(find.text('Wholesale'), findsOneWidget);
-      expect(find.text('₹15,000'), findsNothing);
-    });
+        );
+        expect(find.text('₹11,500'), findsOneWidget);
+        expect(find.text('Wholesale'), findsOneWidget);
+        expect(find.text('₹15,000'), findsNothing);
+      },
+    );
 
-    testWidgets(
-        '13. Search bar filters products by name (case-insensitive)',
-        (tester) async {
+    testWidgets('13. Search bar filters products by name (case-insensitive)', (
+      tester,
+    ) async {
       final fakeFirestore = FakeFirebaseFirestore();
       await _seedProducts(fakeFirestore);
       final authProvider = await _createSignedInAuthProvider(
@@ -228,34 +233,35 @@ void main() {
     });
 
     testWidgets(
-        '14. Category chip filters products correctly; All shows everything',
-        (tester) async {
-      final fakeFirestore = FakeFirebaseFirestore();
-      await _seedProducts(fakeFirestore);
-      final authProvider = await _createSignedInAuthProvider(
-        firestore: fakeFirestore,
-        uid: 'cust-1',
-        role: 'customer',
-        approved: true,
-      );
-      addTearDown(authProvider.dispose);
+      '14. Category chip filters products correctly; All shows everything',
+      (tester) async {
+        final fakeFirestore = FakeFirebaseFirestore();
+        await _seedProducts(fakeFirestore);
+        final authProvider = await _createSignedInAuthProvider(
+          firestore: fakeFirestore,
+          uid: 'cust-1',
+          role: 'customer',
+          approved: true,
+        );
+        addTearDown(authProvider.dispose);
 
-      await tester.pumpWidget(
-        _wrapCatalog(authProvider: authProvider, firestore: fakeFirestore),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _wrapCatalog(authProvider: authProvider, firestore: fakeFirestore),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(ProductCard), findsNWidgets(5));
+        expect(find.byType(ProductCard), findsNWidgets(5));
 
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Pumps'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProductCard), findsOneWidget);
-      expect(find.text('AquaBoost Booster Pump'), findsOneWidget);
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Pumps'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductCard), findsOneWidget);
+        expect(find.text('AquaBoost Booster Pump'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProductCard), findsNWidgets(5));
-    });
+        await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductCard), findsNWidgets(5));
+      },
+    );
 
     testWidgets('15. Search + category filter work together', (tester) async {
       final fakeFirestore = FakeFirebaseFirestore();
@@ -286,8 +292,9 @@ void main() {
       expect(find.text('AquaBoost Booster Pump'), findsOneWidget);
     });
 
-    testWidgets('16. Empty search result shows No products found message',
-        (tester) async {
+    testWidgets('16. Empty search result shows No products found message', (
+      tester,
+    ) async {
       final fakeFirestore = FakeFirebaseFirestore();
       await _seedProducts(fakeFirestore);
       final authProvider = await _createSignedInAuthProvider(
@@ -309,34 +316,35 @@ void main() {
       expect(find.text('No products found'), findsOneWidget);
     });
 
-    testWidgets('17. Tapping a ProductCard opens ProductDetailScreen with right product',
-        (tester) async {
-      final fakeFirestore = FakeFirebaseFirestore();
-      await _seedProducts(fakeFirestore);
-      final authProvider = await _createSignedInAuthProvider(
-        firestore: fakeFirestore,
-        uid: 'cust-1',
-        role: 'customer',
-        approved: true,
-      );
-      addTearDown(authProvider.dispose);
+    testWidgets(
+      '17. Tapping a ProductCard opens ProductDetailScreen with right product',
+      (tester) async {
+        final fakeFirestore = FakeFirebaseFirestore();
+        await _seedProducts(fakeFirestore);
+        final authProvider = await _createSignedInAuthProvider(
+          firestore: fakeFirestore,
+          uid: 'cust-1',
+          role: 'customer',
+          approved: true,
+        );
+        addTearDown(authProvider.dispose);
 
-      await tester.pumpWidget(
-        _wrapCatalog(authProvider: authProvider, firestore: fakeFirestore),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _wrapCatalog(authProvider: authProvider, firestore: fakeFirestore),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('AquaPure RO+UV'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('AquaPure RO+UV'));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(ProductDetailScreen), findsOneWidget);
-      expect(find.text('7-stage RO+UV water purifier.'), findsOneWidget);
-      expect(find.text('₹15,000'), findsOneWidget);
-      expect(find.text('Add to Cart'), findsOneWidget);
-    });
+        expect(find.byType(ProductDetailScreen), findsOneWidget);
+        expect(find.text('7-stage RO+UV water purifier.'), findsOneWidget);
+        expect(find.text('₹15,000'), findsOneWidget);
+        expect(find.text('Add to Cart'), findsOneWidget);
+      },
+    );
 
-    test('QA: Product.fromFirestore safely handles missing, null, int, and string values',
-        () async {
+    test('QA: Product.fromFirestore safely handles missing, null, int, and string values', () async {
       final fakeFirestore = FakeFirebaseFirestore();
       await fakeFirestore.collection('products').doc('missing-fields').set({
         'name': null,
@@ -360,27 +368,27 @@ void main() {
     });
 
     testWidgets(
-        'QA: Unapproved dealer cannot view catalog or detail prices directly',
-        (tester) async {
-      final fakeFirestore = FakeFirebaseFirestore();
-      await _seedProducts(fakeFirestore);
-      final authProvider = await _createSignedInAuthProvider(
-        firestore: fakeFirestore,
-        uid: 'unapproved-dealer',
-        role: 'dealer',
-        approved: false,
-      );
-      addTearDown(authProvider.dispose);
+      'QA: Unapproved dealer cannot view catalog or detail prices directly',
+      (tester) async {
+        final fakeFirestore = FakeFirebaseFirestore();
+        await _seedProducts(fakeFirestore);
+        final authProvider = await _createSignedInAuthProvider(
+          firestore: fakeFirestore,
+          uid: 'unapproved-dealer',
+          role: 'dealer',
+          approved: false,
+        );
+        addTearDown(authProvider.dispose);
 
-      await tester.pumpWidget(
-        _wrapCatalog(authProvider: authProvider, firestore: fakeFirestore),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _wrapCatalog(authProvider: authProvider, firestore: fakeFirestore),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Catalog Unavailable'), findsOneWidget);
-      expect(find.text('₹15000'), findsNothing);
-      expect(find.text('₹11500'), findsNothing);
-    });
+        expect(find.text('Catalog Unavailable'), findsOneWidget);
+        expect(find.text('₹15000'), findsNothing);
+        expect(find.text('₹11500'), findsNothing);
+      },
+    );
   });
 }
-

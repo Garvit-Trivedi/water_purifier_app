@@ -22,19 +22,14 @@ class PricingAccessGuard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final colors = Theme.of(context).colorScheme;
     final authProvider = context.read<AuthProvider>();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: const [LogoutButton()],
-      ),
+      appBar: AppBar(title: Text(title), actions: const [LogoutButton()]),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -44,9 +39,7 @@ class PricingAccessGuard extends StatelessWidget {
               Icon(Icons.lock_outline_rounded, size: 48, color: colors.error),
               const SizedBox(height: 12),
               Text(
-                appUser == null
-                    ? 'Unable to verify account pricing.'
-                    : 'Dealer account approval is required to view catalog pricing.',
+                appUser == null ? 'Unable to verify account pricing.' : 'Dealer account approval is required to view catalog pricing.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
@@ -62,4 +55,3 @@ class PricingAccessGuard extends StatelessWidget {
     );
   }
 }
-

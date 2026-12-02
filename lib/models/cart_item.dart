@@ -28,10 +28,7 @@ class CartItem {
   double get lineTotal => price * quantity;
 
   /// Returns a copy of this item with an updated [quantity] or [maxStock].
-  CartItem copyWith({
-    int? quantity,
-    int? maxStock,
-  }) {
+  CartItem copyWith({int? quantity, int? maxStock}) {
     return CartItem(
       productId: productId,
       name: name,
@@ -43,4 +40,3 @@ class CartItem {
     );
   }
 }
-

@@ -1,21 +1,17 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/constants.dart';
 import '../../models/order_model.dart';
-import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/order_service.dart';
 import '../../widgets/app_state_view.dart';
-import '../../widgets/order_status_chip.dart';
+import '../../widgets/order_summary_card.dart';
 import 'order_detail_screen.dart';
 
 /// Displays the signed-in user's past orders streamed from Firestore, newest first.
 class OrderHistoryScreen extends StatefulWidget {
-  const OrderHistoryScreen({
-    super.key,
-    this.orderService,
-  });
+  const OrderHistoryScreen({super.key, this.orderService});
 
   final OrderService? orderService;
 
@@ -45,38 +41,24 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     });
   }
 
-  String _friendlyStreamError(Object? error) {
-    debugPrint('OrderHistoryScreen stream error: $error');
-    if (error is FirebaseException) {
-      switch (error.code) {
-        case 'permission-denied':
-          return 'You do not have permission to view orders right now.';
-        case 'unavailable':
-        case 'deadline-exceeded':
-          return 'Connection issue while loading orders. Please try again.';
-      }
-    }
-    return 'Unable to load your orders right now.';
+  void _openOrderDetail(OrderModel order) {
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => OrderDetailScreen(order: order)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
     if (_userId == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('My Orders')),
-        body: const Center(
-          child: Text('Please sign in to view your orders.'),
-        ),
+        appBar: AppBar(title: const Text(AppStrings.myOrdersTitle)),
+        body: const Center(child: Text('Please sign in to view your orders.')),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Orders'),
-      ),
+      appBar: AppBar(title: const Text(AppStrings.myOrdersTitle)),
       body: StreamBuilder<List<OrderModel>>(
         stream: _ordersStream,
         builder: (context, snapshot) {
@@ -88,7 +70,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
           if (snapshot.hasError) {
             return AppStateView(
               icon: Icons.cloud_off_rounded,
-              title: _friendlyStreamError(snapshot.error),
+              title: _orderService.friendlyErrorMessage(snapshot.error),
               subtitle: 'Please check your connection and try again.',
               actionLabel: 'Retry',
               actionIcon: Icons.refresh_rounded,
@@ -101,7 +83,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
           if (orders.isEmpty) {
             return AppStateView(
               icon: Icons.receipt_long_outlined,
-              title: 'No orders yet',
+              title: AppStrings.noOrdersYet,
               subtitle:
                   'Your placed orders and delivery updates will appear here.',
               actionLabel: 'Browse Products',
@@ -120,85 +102,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
             separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final order = orders[index];
-              final itemLabel =
-                  order.totalItems == 1 ? '1 item' : '${order.totalItems} items';
-
-              return Card(
-                elevation: 0,
-                clipBehavior: Clip.antiAlias,
-                color: colors.surfaceContainerLowest,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: colors.outlineVariant.withValues(alpha: 0.8),
-                  ),
-                ),
-                child: InkWell(
-                  onTap: () {
-                    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => OrderDetailScreen(order: order),
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Order #${order.shortId}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            OrderStatusChip(status: order.status),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          formatOrderDate(order.createdAt),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '$itemLabel • ${order.paymentMethod}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              Product.formatPrice(order.total),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: colors.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              return OrderSummaryCard(
+                order: order,
+                onTap: () => _openOrderDetail(order),
               );
             },
           );
@@ -207,4 +113,3 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     );
   }
 }
-

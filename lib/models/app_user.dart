@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../config/constants.dart';
+
 /// Supported user roles stored in Firestore `users/{uid}.role`.
 enum UserRole {
-  customer('customer', 'Customer'),
-  dealer('dealer', 'Dealer');
+  customer(AppRoles.customer, AppRoles.customerLabel),
+  dealer(AppRoles.dealer, AppRoles.dealerLabel);
 
   const UserRole(this.value, this.label);
 
@@ -16,8 +18,7 @@ enum UserRole {
   /// Parses a Firestore role string, normalizing case/whitespace and defaulting
   /// to [UserRole.customer] when missing or unknown.
   static UserRole fromString(dynamic rawRole) {
-    final normalized =
-        rawRole is String ? rawRole.trim().toLowerCase() : null;
+    final normalized = rawRole is String ? rawRole.trim().toLowerCase() : null;
     return UserRole.values.firstWhere(
       (role) => role.value == normalized,
       orElse: () => UserRole.customer,

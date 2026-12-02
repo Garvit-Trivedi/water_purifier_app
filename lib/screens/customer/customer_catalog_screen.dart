@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/constants.dart';
 import '../../models/app_user.dart';
 import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/product_service.dart';
 import '../../widgets/app_state_view.dart';
 import '../../widgets/cart_icon_button.dart';
+import '../../widgets/catalog_filter_bar.dart';
 import '../../widgets/logout_button.dart';
 import '../../widgets/my_orders_button.dart';
 import '../../widgets/pricing_access_guard.dart';
@@ -15,10 +17,7 @@ import 'product_detail_screen.dart';
 
 /// Product catalog screen with search, category filters, and role-based pricing.
 class CustomerCatalogScreen extends StatefulWidget {
-  const CustomerCatalogScreen({
-    super.key,
-    this.productService,
-  });
+  const CustomerCatalogScreen({super.key, this.productService});
 
   final ProductService? productService;
 
@@ -53,20 +52,6 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
     });
   }
 
-  List<Product> _filterProducts(List<Product> products) {
-    final query = _searchQuery.trim().toLowerCase();
-
-    return products.where((product) {
-      final matchesCategory = _selectedCategory == null ||
-          product.category.toLowerCase() == _selectedCategory!.toLowerCase();
-
-      if (!matchesCategory) return false;
-      if (query.isEmpty) return true;
-
-      return product.name.toLowerCase().contains(query);
-    }).toList();
-  }
-
   void _openProductDetail(Product product) {
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     Navigator.of(context).push(
@@ -80,9 +65,7 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
     final appUser = authProvider.appUser;
-    final colors = Theme.of(context).colorScheme;
 
-    // Never render prices if the user's profile is still loading, missing, or unapproved.
     if (authProvider.isLoadingProfile ||
         appUser == null ||
         (appUser.role == UserRole.dealer && !appUser.approved)) {
@@ -99,7 +82,9 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          isDealer ? 'Wholesale Catalog' : 'PureFlow Shop',
+          isDealer
+              ? AppStrings.wholesaleCatalogTitle
+              : AppStrings.customerShopTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -107,70 +92,18 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _searchQuery = value),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search purifiers, filters, spares...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                        icon: const Icon(Icons.close_rounded),
-                      )
-                    : null,
-                filled: true,
-                fillColor: colors.surfaceContainerLowest,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: colors.outlineVariant),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: colors.outlineVariant),
-                ),
-              ),
-            ),
+          CatalogFilterBar(
+            searchController: _searchController,
+            searchQuery: _searchQuery,
+            selectedCategory: _selectedCategory,
+            onSearchChanged: (value) => setState(() => _searchQuery = value),
+            onClearSearch: () {
+              _searchController.clear();
+              setState(() => _searchQuery = '');
+            },
+            onCategorySelected: (cat) =>
+                setState(() => _selectedCategory = cat),
           ),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: const Text('All'),
-                    selected: _selectedCategory == null,
-                    onSelected: (_) => setState(() => _selectedCategory = null),
-                  ),
-                ),
-                for (final category in kProductCategories)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(category),
-                      selected: _selectedCategory == category,
-                      onSelected: (selected) {
-                        setState(() {
-                          _selectedCategory = selected ? category : null;
-                        });
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
           Expanded(
             child: StreamBuilder<List<Product>>(
               stream: _productsStream,
@@ -192,21 +125,26 @@ class _CustomerCatalogScreenState extends State<CustomerCatalogScreen> {
                   );
                 }
 
-                final filtered = _filterProducts(snapshot.data ?? const []);
+                final filtered = _productService.filterProducts(
+                  snapshot.data ?? const [],
+                  category: _selectedCategory,
+                  query: _searchQuery,
+                );
                 if (filtered.isEmpty) {
-                  final hasActiveFilter =
-                      _searchQuery.trim().isNotEmpty || _selectedCategory != null;
+                  final hasFilter =
+                      _searchQuery.trim().isNotEmpty ||
+                      _selectedCategory != null;
                   return AppStateView(
                     icon: Icons.water_drop_outlined,
-                    title: 'No products found',
-                    subtitle: hasActiveFilter
+                    title: AppStrings.noProductsFound,
+                    subtitle: hasFilter
                         ? 'Try a different search term or category.'
                         : 'No products are currently available.',
-                    actionLabel: hasActiveFilter ? 'Clear Filters' : 'Refresh',
-                    actionIcon: hasActiveFilter
+                    actionLabel: hasFilter ? 'Clear Filters' : 'Refresh',
+                    actionIcon: hasFilter
                         ? Icons.filter_alt_off_outlined
                         : Icons.refresh_rounded,
-                    onAction: hasActiveFilter
+                    onAction: hasFilter
                         ? () {
                             _searchController.clear();
                             setState(() {

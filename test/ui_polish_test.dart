@@ -93,7 +93,8 @@ Widget _wrapThemed({
       ),
       Provider<ServiceRequestService>.value(
         value:
-            serviceRequestService ?? ServiceRequestService(firestore: firestore),
+            serviceRequestService ??
+            ServiceRequestService(firestore: firestore),
       ),
     ],
     child: MaterialApp(
@@ -129,174 +130,181 @@ const _outOfStockProduct = Product(
 
 void main() {
   group('UI Polish & Theme verification', () {
-    test('AppTheme provides Material 3 light/dark themes and status colors',
-        () {
-      expect(AppTheme.light.useMaterial3, isTrue);
-      expect(AppTheme.dark.useMaterial3, isTrue);
-      expect(AppTheme.light.brightness, Brightness.light);
-      expect(AppTheme.dark.brightness, Brightness.dark);
-      expect(AppTheme.light.extension<AppStatusColors>(), isNotNull);
-      expect(AppTheme.dark.extension<AppStatusColors>(), isNotNull);
-    });
+    test(
+      'AppTheme provides Material 3 light/dark themes and status colors',
+      () {
+        expect(AppTheme.light.useMaterial3, isTrue);
+        expect(AppTheme.dark.useMaterial3, isTrue);
+        expect(AppTheme.light.brightness, Brightness.light);
+        expect(AppTheme.dark.brightness, Brightness.dark);
+        expect(AppTheme.light.extension<AppStatusColors>(), isNotNull);
+        expect(AppTheme.dark.extension<AppStatusColors>(), isNotNull);
+      },
+    );
 
     testWidgets(
-        'ProductCard shows dealer discount badge, Out of Stock overlay, and Hero tag',
-        (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: Scaffold(
-            body: Row(
-              children: [
-                SizedBox(
-                  width: 170,
-                  height: 240,
-                  child: ProductCard(
-                    product: _sampleProduct,
-                    userRole: UserRole.dealer,
-                    onTap: () {},
+      'ProductCard shows dealer discount badge, Out of Stock overlay, and Hero tag',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: Row(
+                children: [
+                  SizedBox(
+                    width: 170,
+                    height: 240,
+                    child: ProductCard(
+                      product: _sampleProduct,
+                      userRole: UserRole.dealer,
+                      onTap: () {},
+                    ),
                   ),
-                ),
-                SizedBox(
-                  width: 170,
-                  height: 240,
-                  child: ProductCard(
-                    product: _outOfStockProduct,
-                    userRole: UserRole.customer,
-                    onTap: () {},
+                  SizedBox(
+                    width: 170,
+                    height: 240,
+                    child: ProductCard(
+                      product: _outOfStockProduct,
+                      userRole: UserRole.customer,
+                      onTap: () {},
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('24% OFF'), findsOneWidget);
-      expect(find.text('Out of Stock'), findsOneWidget);
-      expect(find.byType(Hero), findsNWidgets(2));
-    });
-
-    testWidgets(
-        'ProductDetailScreen taps image to open InteractiveViewer lightbox',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      await tester.pumpWidget(
-        _wrapThemed(
-          authProvider: authProvider,
-          cartProvider: CartProvider(),
-          firestore: firestore,
-          home: const ProductDetailScreen(product: _sampleProduct),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(Hero), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.zoom_in_rounded));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(InteractiveViewer), findsOneWidget);
-    });
+        expect(find.text('24% OFF'), findsOneWidget);
+        expect(find.text('Out of Stock'), findsOneWidget);
+        expect(find.byType(Hero), findsNWidgets(2));
+      },
+    );
 
     testWidgets(
-        'Catalog, OrderHistory, and MyServices show error Retry and empty action buttons',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      // Catalog error -> Retry
-      await tester.pumpWidget(
-        _wrapThemed(
-          authProvider: authProvider,
-          cartProvider: CartProvider(),
+      'ProductDetailScreen taps image to open InteractiveViewer lightbox',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        final authProvider = await _signedInAuth(
           firestore: firestore,
-          productService: _FailingProductService(),
-          home: const CustomerCatalogScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Retry'), findsOneWidget);
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
 
-      // Catalog empty -> Refresh
-      await tester.pumpWidget(
-        _wrapThemed(
-          authProvider: authProvider,
-          cartProvider: CartProvider(),
-          firestore: firestore,
-          home: const CustomerCatalogScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Refresh'), findsOneWidget);
-
-      // OrderHistory error -> Retry, empty -> Browse Products
-      await tester.pumpWidget(
-        _wrapThemed(
-          authProvider: authProvider,
-          cartProvider: CartProvider(),
-          firestore: firestore,
-          orderService: _FailingOrderService(),
-          home: const OrderHistoryScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Retry'), findsOneWidget);
-
-      await tester.pumpWidget(
-        _wrapThemed(
-          authProvider: authProvider,
-          cartProvider: CartProvider(),
-          firestore: firestore,
-          home: const OrderHistoryScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Browse Products'), findsOneWidget);
-
-      // MyServices error -> Retry, empty -> Book Service
-      await tester.pumpWidget(
-        _wrapThemed(
-          authProvider: authProvider,
-          cartProvider: CartProvider(),
-          firestore: firestore,
-          serviceRequestService: _FailingServiceRequestService(),
-          home: const MyServicesScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Retry'), findsOneWidget);
-    });
-
-    testWidgets(
-        'OrderStatusChip resolves theme colors in both light and dark modes',
-        (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark,
-          home: const Scaffold(
-            body: OrderStatusChip(status: OrderStatus.delivered),
+        await tester.pumpWidget(
+          _wrapThemed(
+            authProvider: authProvider,
+            cartProvider: CartProvider(),
+            firestore: firestore,
+            home: const ProductDetailScreen(product: _sampleProduct),
           ),
-        ),
-      );
-      final chipContainer = tester.widget<Container>(find.byType(Container));
-      final decoration = chipContainer.decoration! as BoxDecoration;
-      expect(decoration.color, AppStatusColors.dark.completedBg);
-    });
+        );
+        await tester.pumpAndSettle();
 
-    testWidgets('All screens render without overflow on 360x640 viewport',
-        (tester) async {
+        expect(find.byType(Hero), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.zoom_in_rounded));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(InteractiveViewer), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Catalog, OrderHistory, and MyServices show error Retry and empty action buttons',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        final authProvider = await _signedInAuth(
+          firestore: firestore,
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
+
+        // Catalog error -> Retry
+        await tester.pumpWidget(
+          _wrapThemed(
+            authProvider: authProvider,
+            cartProvider: CartProvider(),
+            firestore: firestore,
+            productService: _FailingProductService(),
+            home: const CustomerCatalogScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Retry'), findsOneWidget);
+
+        // Catalog empty -> Refresh
+        await tester.pumpWidget(
+          _wrapThemed(
+            authProvider: authProvider,
+            cartProvider: CartProvider(),
+            firestore: firestore,
+            home: const CustomerCatalogScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Refresh'), findsOneWidget);
+
+        // OrderHistory error -> Retry, empty -> Browse Products
+        await tester.pumpWidget(
+          _wrapThemed(
+            authProvider: authProvider,
+            cartProvider: CartProvider(),
+            firestore: firestore,
+            orderService: _FailingOrderService(),
+            home: const OrderHistoryScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Retry'), findsOneWidget);
+
+        await tester.pumpWidget(
+          _wrapThemed(
+            authProvider: authProvider,
+            cartProvider: CartProvider(),
+            firestore: firestore,
+            home: const OrderHistoryScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Browse Products'), findsOneWidget);
+
+        // MyServices error -> Retry, empty -> Book Service
+        await tester.pumpWidget(
+          _wrapThemed(
+            authProvider: authProvider,
+            cartProvider: CartProvider(),
+            firestore: firestore,
+            serviceRequestService: _FailingServiceRequestService(),
+            home: const MyServicesScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Retry'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'OrderStatusChip resolves theme colors in both light and dark modes',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            home: const Scaffold(
+              body: OrderStatusChip(status: OrderStatus.delivered),
+            ),
+          ),
+        );
+        final chipContainer = tester.widget<Container>(find.byType(Container));
+        final decoration = chipContainer.decoration! as BoxDecoration;
+        expect(decoration.color, AppStatusColors.dark.completedBg);
+      },
+    );
+
+    testWidgets('All screens render without overflow on 360x640 viewport', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -388,4 +396,3 @@ void main() {
     });
   });
 }
-

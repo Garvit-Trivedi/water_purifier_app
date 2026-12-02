@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../config/constants.dart';
 import '../models/app_user.dart';
 import '../models/product.dart';
 import 'product_image.dart';
@@ -79,7 +80,7 @@ class ProductCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              'Out of Stock',
+                              AppStrings.outOfStock,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: colors.onErrorContainer,
                                 fontWeight: FontWeight.w700,
@@ -134,7 +135,7 @@ class ProductCard extends StatelessWidget {
                       if (isDealer) ...[
                         const SizedBox(width: 4),
                         Text(
-                          'Wholesale',
+                          AppStrings.wholesaleBadge,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: colors.secondary,
                             fontWeight: FontWeight.w600,

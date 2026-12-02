@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/service_request.dart';
+import '../../config/constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/service_request_service.dart';
 import '../../widgets/auth_error_banner.dart';
-import '../../widgets/auth_text_field.dart';
 import '../../widgets/order_status_chip.dart';
+import '../../widgets/service_booking_fields.dart';
 import 'my_services_screen.dart';
 
 /// Form screen allowing customers to book installation, repair, filter change,
@@ -35,12 +35,18 @@ class _ServiceBookingScreenState extends State<ServiceBookingScreen> {
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
 
-  static final RegExp _phoneRegex = RegExp(r'^\d{10}$');
-
+  late ServiceRequestService _service;
   String? _selectedIssueType;
   DateTime? _preferredDate;
   bool _isSubmitting = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _service =
+        widget.serviceRequestService ?? context.read<ServiceRequestService>();
+  }
 
   @override
   void dispose() {
@@ -55,9 +61,14 @@ class _ServiceBookingScreenState extends State<ServiceBookingScreen> {
   Future<void> _pickPreferredDate() async {
     if (_isSubmitting) return;
     final now = DateTime.now();
-    final tomorrow = DateTime(now.year, now.month, now.day)
-        .add(const Duration(days: 1));
-    final lastDate = tomorrow.add(const Duration(days: 90));
+    final tomorrow = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(const Duration(days: 1));
+    final lastDate = tomorrow.add(
+      const Duration(days: AppDefaults.maxServiceBookingDaysAhead),
+    );
 
     final picked = await showDatePicker(
       context: context,
@@ -85,9 +96,7 @@ class _ServiceBookingScreenState extends State<ServiceBookingScreen> {
       );
       return;
     }
-
-    final selectedDate = _preferredDate;
-    if (selectedDate == null) return;
+    if (_preferredDate == null) return;
 
     setState(() {
       _isSubmitting = true;
@@ -95,14 +104,12 @@ class _ServiceBookingScreenState extends State<ServiceBookingScreen> {
     });
 
     try {
-      final service = widget.serviceRequestService ??
-          context.read<ServiceRequestService>();
-      await service.createRequest(
+      await _service.createRequest(
         user: user,
         productName: _productNameController.text,
         issueType: _selectedIssueType!,
         description: _descriptionController.text,
-        preferredDate: selectedDate,
+        preferredDate: _preferredDate!,
         phone: _phoneController.text,
         address: _addressController.text,
       );
@@ -111,28 +118,20 @@ class _ServiceBookingScreenState extends State<ServiceBookingScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('Service request submitted!'),
-          ),
+          const SnackBar(content: Text('Service request submitted!')),
         );
 
       if (widget.popOnSuccess) {
         Navigator.of(context).pop();
       } else {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => const MyServicesScreen(),
-          ),
+          MaterialPageRoute<void>(builder: (_) => const MyServicesScreen()),
         );
       }
     } on ServiceRequestException catch (e) {
-      if (mounted) {
-        setState(() => _errorMessage = e.message);
-      }
+      if (mounted) setState(() => _errorMessage = e.message);
     } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -141,9 +140,7 @@ class _ServiceBookingScreenState extends State<ServiceBookingScreen> {
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Book Service'),
-      ),
+      appBar: AppBar(title: const Text(AppStrings.bookServiceTitle)),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -159,140 +156,23 @@ class _ServiceBookingScreenState extends State<ServiceBookingScreen> {
                       AuthErrorBanner(message: _errorMessage!),
                       const SizedBox(height: 16),
                     ],
-                    AuthTextField(
-                      controller: _productNameController,
-                      label: 'Product Name',
-                      hintText: 'e.g. AquaPure RO+UV 8L Purifier',
-                      prefixIcon: Icons.water_drop_outlined,
-                      textInputAction: TextInputAction.next,
-                      validator: (v) => (v?.trim() ?? '').isEmpty
-                          ? 'Product name is required'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedIssueType,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: 'Issue Type',
-                        prefixIcon: const Icon(Icons.build_outlined),
-                        filled: true,
-                        fillColor: colors.surfaceContainerLowest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      items: [
-                        for (final issue in kServiceIssueTypes)
-                          DropdownMenuItem<String>(
-                            value: issue,
-                            child: Text(issue),
-                          ),
-                      ],
-                      onChanged: _isSubmitting
-                          ? null
-                          : (value) =>
-                              setState(() => _selectedIssueType = value),
-                      validator: (value) => value == null || value.isEmpty
-                          ? 'Please select an issue type'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _descriptionController,
-                      minLines: 3,
-                      maxLines: 5,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: 'Description',
-                        hintText: 'Describe the issue or service needed',
-                        alignLabelWithHint: true,
-                        prefixIcon: const Icon(Icons.notes_rounded),
-                        filled: true,
-                        fillColor: colors.surfaceContainerLowest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      validator: (v) => (v?.trim() ?? '').isEmpty
-                          ? 'Description is required'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _dateController,
-                      readOnly: true,
-                      onTap: _pickPreferredDate,
-                      decoration: InputDecoration(
-                        labelText: 'Preferred Date',
-                        hintText: 'Select a future date',
-                        prefixIcon: const Icon(Icons.calendar_today_outlined),
-                        suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
-                        filled: true,
-                        fillColor: colors.surfaceContainerLowest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      validator: (_) {
-                        final date = _preferredDate;
-                        if (date == null) {
-                          return 'Please choose a preferred date';
-                        }
-                        final now = DateTime.now();
-                        final today = DateTime(now.year, now.month, now.day);
-                        final chosen = DateTime(date.year, date.month, date.day);
-                        if (!chosen.isAfter(today)) {
-                          return 'Preferred date must be in the future';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    AuthTextField(
-                      controller: _phoneController,
-                      label: 'Phone Number',
-                      hintText: '10-digit mobile number',
-                      prefixIcon: Icons.phone_outlined,
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.next,
-                      validator: (v) {
-                        if (!_phoneRegex.hasMatch((v ?? '').trim())) {
-                          return 'Enter a valid 10-digit phone number';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _addressController,
-                      minLines: 2,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.done,
-                      decoration: InputDecoration(
-                        labelText: 'Service Address',
-                        hintText: 'House no., street, city, pincode',
-                        alignLabelWithHint: true,
-                        prefixIcon: const Icon(Icons.location_on_outlined),
-                        filled: true,
-                        fillColor: colors.surfaceContainerLowest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      validator: (v) => (v?.trim() ?? '').isEmpty
-                          ? 'Address is required'
-                          : null,
+                    ServiceBookingFields(
+                      productNameController: _productNameController,
+                      descriptionController: _descriptionController,
+                      dateController: _dateController,
+                      phoneController: _phoneController,
+                      addressController: _addressController,
+                      selectedIssueType: _selectedIssueType,
+                      preferredDate: _preferredDate,
+                      enabled: !_isSubmitting,
+                      onIssueTypeChanged: (val) =>
+                          setState(() => _selectedIssueType = val),
+                      onPickDate: _pickPreferredDate,
+                      isFutureDate: _service.isFutureDate,
                     ),
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: _isSubmitting ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
                       child: _isSubmitting
                           ? Row(
                               mainAxisAlignment: MainAxisAlignment.center,

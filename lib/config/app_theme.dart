@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'constants.dart';
+
 /// Semantic status badge colors exposed via [ThemeExtension] for light and dark themes.
 @immutable
 class AppStatusColors extends ThemeExtension<AppStatusColors> {
@@ -28,29 +30,29 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
   final Color cancelledFg;
 
   static const light = AppStatusColors(
-    pendingBg: Color(0xFFFFF3E0),
-    pendingFg: Color(0xFFE65100),
-    confirmedBg: Color(0xFFE0F2FE),
-    confirmedFg: Color(0xFF0369A1),
-    inProgressBg: Color(0xFFDBEAFE),
-    inProgressFg: Color(0xFF1D4ED8),
-    completedBg: Color(0xFFDCFCE7),
-    completedFg: Color(0xFF15803D),
-    cancelledBg: Color(0xFFFEE2E2),
-    cancelledFg: Color(0xFFB91C1C),
+    pendingBg: AppPalette.lightPendingBg,
+    pendingFg: AppPalette.lightPendingFg,
+    confirmedBg: AppPalette.lightConfirmedBg,
+    confirmedFg: AppPalette.lightConfirmedFg,
+    inProgressBg: AppPalette.lightInProgressBg,
+    inProgressFg: AppPalette.lightInProgressFg,
+    completedBg: AppPalette.lightCompletedBg,
+    completedFg: AppPalette.lightCompletedFg,
+    cancelledBg: AppPalette.lightCancelledBg,
+    cancelledFg: AppPalette.lightCancelledFg,
   );
 
   static const dark = AppStatusColors(
-    pendingBg: Color(0xFF4A2500),
-    pendingFg: Color(0xFFFFB74D),
-    confirmedBg: Color(0xFF082F49),
-    confirmedFg: Color(0xFF7DD3FC),
-    inProgressBg: Color(0xFF1E3A8A),
-    inProgressFg: Color(0xFF93C5FD),
-    completedBg: Color(0xFF14532D),
-    completedFg: Color(0xFF86EFAC),
-    cancelledBg: Color(0xFF7F1D1D),
-    cancelledFg: Color(0xFFFCA5A5),
+    pendingBg: AppPalette.darkPendingBg,
+    pendingFg: AppPalette.darkPendingFg,
+    confirmedBg: AppPalette.darkConfirmedBg,
+    confirmedFg: AppPalette.darkConfirmedFg,
+    inProgressBg: AppPalette.darkInProgressBg,
+    inProgressFg: AppPalette.darkInProgressFg,
+    completedBg: AppPalette.darkCompletedBg,
+    completedFg: AppPalette.darkCompletedFg,
+    cancelledBg: AppPalette.darkCancelledBg,
+    cancelledFg: AppPalette.darkCancelledFg,
   );
 
   /// Convenience lookup with a safe fallback to [light].
@@ -107,16 +109,13 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
 class AppTheme {
   AppTheme._();
 
-  /// Blue/teal water-themed seed color used for both light and dark schemes.
-  static const Color _waterSeed = Color(0xFF00838F);
-
   static ThemeData get light => _buildTheme(Brightness.light);
   static ThemeData get dark => _buildTheme(Brightness.dark);
 
   static ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: _waterSeed,
+      seedColor: AppPalette.waterSeed,
       brightness: brightness,
     );
 
@@ -145,11 +144,10 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       textTheme: textTheme,
-      scaffoldBackgroundColor:
-          isDark ? colorScheme.surface : const Color(0xFFF3FAFC),
-      extensions: [
-        isDark ? AppStatusColors.dark : AppStatusColors.light,
-      ],
+      scaffoldBackgroundColor: isDark
+          ? colorScheme.surface
+          : AppPalette.lightScaffoldBackground,
+      extensions: [isDark ? AppStatusColors.dark : AppStatusColors.light],
       appBarTheme: AppBarTheme(
         centerTitle: true,
         backgroundColor: Colors.transparent,
@@ -201,9 +199,7 @@ class AppTheme {
           horizontal: 16,
           vertical: 14,
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: colorScheme.outlineVariant),
@@ -223,4 +219,3 @@ class AppTheme {
     );
   }
 }
-

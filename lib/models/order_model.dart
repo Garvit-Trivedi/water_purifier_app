@@ -1,15 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../config/constants.dart';
 import 'app_user.dart';
 import 'cart_item.dart';
 
 /// Allowed order lifecycle statuses persisted in `orders/{orderId}.status`.
 enum OrderStatus {
-  placed('Placed'),
-  confirmed('Confirmed'),
-  shipped('Shipped'),
-  delivered('Delivered'),
-  cancelled('Cancelled');
+  placed(AppOrderStatus.placed),
+  confirmed(AppOrderStatus.confirmed),
+  shipped(AppOrderStatus.shipped),
+  delivered(AppOrderStatus.delivered),
+  cancelled(AppOrderStatus.cancelled);
 
   const OrderStatus(this.label);
 
@@ -167,16 +168,14 @@ class OrderModel {
   }
 
   /// Parses an [OrderModel] safely from a Firestore document snapshot.
-  factory OrderModel.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> doc,
-  ) {
+  factory OrderModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data() ?? <String, dynamic>{};
     final rawItems = data['items'];
     final parsedItems = rawItems is List
         ? rawItems
-            .whereType<Map>()
-            .map((m) => OrderItem.fromMap(Map<String, dynamic>.from(m)))
-            .toList()
+              .whereType<Map>()
+              .map((m) => OrderItem.fromMap(Map<String, dynamic>.from(m)))
+              .toList()
         : const <OrderItem>[];
 
     final rawAddress = data['address'];
@@ -201,7 +200,8 @@ class OrderModel {
       subtotal: _parseDouble(data['subtotal']),
       total: _parseDouble(data['total']),
       address: parsedAddress,
-      paymentMethod: (data['paymentMethod'] ?? 'COD').toString(),
+      paymentMethod: (data['paymentMethod'] ?? AppPaymentMethods.cod)
+          .toString(),
       paymentId: data['paymentId']?.toString(),
       status: OrderStatus.fromString(data['status']),
       createdAt: timestamp is Timestamp ? timestamp.toDate() : null,

@@ -7,10 +7,7 @@ import '../providers/cart_provider.dart';
 /// Shared logout button that signs out through [AuthProvider], prevents
 /// double-taps, and pops pushed routes back to [AuthGate].
 class LogoutButton extends StatelessWidget {
-  const LogoutButton({
-    super.key,
-    this.expanded = false,
-  });
+  const LogoutButton({super.key, this.expanded = false});
 
   final bool expanded;
 

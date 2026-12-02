@@ -54,10 +54,7 @@ class ProductImage extends StatelessWidget {
             ),
           );
 
-    final clipped = ClipRRect(
-      borderRadius: borderRadius,
-      child: child,
-    );
+    final clipped = ClipRRect(borderRadius: borderRadius, child: child);
 
     if (heroTag == null) return clipped;
     return Hero(tag: heroTag!, child: clipped);

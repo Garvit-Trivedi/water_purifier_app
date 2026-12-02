@@ -1,11 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../config/constants.dart';
 import '../models/app_user.dart';
 import '../models/cart_item.dart';
 import '../models/order_model.dart';
 
 /// Handles transactional order creation and real-time order streams in Firestore.
 class OrderService {
+  /// Creates an [OrderService] with an optional [FirebaseFirestore] instance for testing.
   OrderService({FirebaseFirestore? firestore}) : _firestoreOverride = firestore;
 
   final FirebaseFirestore? _firestoreOverride;
@@ -19,7 +21,7 @@ class OrderService {
     required AppUser user,
     required List<CartItem> items,
     required ShippingAddress address,
-    String paymentMethod = 'COD',
+    String paymentMethod = AppPaymentMethods.cod,
     String? paymentId,
   }) async {
     if (items.isEmpty) {
@@ -28,13 +30,12 @@ class OrderService {
 
     for (final item in items) {
       if (item.quantity <= 0) {
-        throw OrderServiceException(
-          'Invalid quantity for "${item.name}".',
-        );
+        throw OrderServiceException('Invalid quantity for "${item.name}".');
       }
-      if (user.role == UserRole.dealer && item.quantity < 10) {
+      if (user.role == UserRole.dealer &&
+          item.quantity < AppDefaults.dealerMinOrderQty) {
         throw OrderServiceException(
-          'Dealers must order at least 10 units of "${item.name}".',
+          'Dealers must order at least ${AppDefaults.dealerMinOrderQty} units of "${item.name}".',
         );
       }
     }
@@ -46,7 +47,9 @@ class OrderService {
             <({DocumentReference<Map<String, dynamic>> ref, int newStock})>[];
 
         for (final item in items) {
-          final productRef = _db.collection('products').doc(item.productId);
+          final productRef = _db
+              .collection(AppCollections.products)
+              .doc(item.productId);
           final productSnap = await transaction.get(productRef);
 
           if (!productSnap.exists || productSnap.data() == null) {
@@ -77,9 +80,11 @@ class OrderService {
         }
 
         final orderItems = items.map(OrderItem.fromCartItem).toList();
-        final subtotal =
-            orderItems.fold<double>(0.0, (acc, item) => acc + item.lineTotal);
-        final orderRef = _db.collection('orders').doc();
+        final subtotal = orderItems.fold<double>(
+          0.0,
+          (acc, item) => acc + item.lineTotal,
+        );
+        final orderRef = _db.collection(AppCollections.orders).doc();
 
         final order = OrderModel(
           id: orderRef.id,
@@ -114,20 +119,27 @@ class OrderService {
   /// composite Firestore index is required on `(userId, createdAt)`.
   Stream<List<OrderModel>> streamUserOrders(String userId) {
     return _db
-        .collection('orders')
+        .collection(AppCollections.orders)
         .where('userId', isEqualTo: userId)
         .snapshots()
         .map((snapshot) {
-      final orders = snapshot.docs.map(OrderModel.fromFirestore).toList();
-      orders.sort((a, b) {
-        // Treat pending server-timestamp orders (createdAt == null) as newest.
-        if (a.createdAt == null && b.createdAt == null) return 0;
-        if (a.createdAt == null) return -1;
-        if (b.createdAt == null) return 1;
-        return b.createdAt!.compareTo(a.createdAt!);
-      });
-      return orders;
-    });
+          final orders = snapshot.docs.map(OrderModel.fromFirestore).toList();
+          orders.sort((a, b) {
+            if (a.createdAt == null && b.createdAt == null) return 0;
+            if (a.createdAt == null) return -1;
+            if (b.createdAt == null) return 1;
+            return b.createdAt!.compareTo(a.createdAt!);
+          });
+          return orders;
+        });
+  }
+
+  /// Converts a Firestore stream [error] into a user-friendly message.
+  String friendlyErrorMessage(Object? error) {
+    if (error is FirebaseException) {
+      return _mapFirestoreError(error);
+    }
+    return 'Unable to load your orders right now.';
   }
 
   String _mapFirestoreError(FirebaseException e) {
@@ -147,6 +159,7 @@ class OrderService {
 
 /// User-friendly exception thrown by [OrderService].
 class OrderServiceException implements Exception {
+  /// Creates an [OrderServiceException] with a displayable [message].
   const OrderServiceException(this.message);
 
   final String message;

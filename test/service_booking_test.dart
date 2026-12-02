@@ -51,12 +51,11 @@ Widget _wrapApp({
       Provider<ProductService>(
         create: (_) => ProductService(firestore: firestore),
       ),
-      Provider<OrderService>(
-        create: (_) => OrderService(firestore: firestore),
-      ),
+      Provider<OrderService>(create: (_) => OrderService(firestore: firestore)),
       Provider<ServiceRequestService>.value(
         value:
-            serviceRequestService ?? ServiceRequestService(firestore: firestore),
+            serviceRequestService ??
+            ServiceRequestService(firestore: firestore),
       ),
     ],
     child: MaterialApp(key: UniqueKey(), home: home),
@@ -65,44 +64,49 @@ Widget _wrapApp({
 
 void main() {
   group('ServiceRequest model & ServiceRequestService', () {
-    test('fromFirestore handles missing fields and explicit null dates safely',
-        () async {
-      final firestore = FakeFirebaseFirestore();
-      await firestore.collection('services').doc('partial').set({
-        'userId': 'u1',
-        'productName': null,
-        'preferredDate': null,
-        'createdAt': null,
-      });
-
-      final snap = await firestore.collection('services').doc('partial').get();
-      final parsed = ServiceRequest.fromFirestore(snap);
-
-      expect(parsed.id, 'partial');
-      expect(parsed.userId, 'u1');
-      expect(parsed.userName, '');
-      expect(parsed.productName, '');
-      expect(parsed.issueType, '');
-      expect(parsed.description, '');
-      expect(parsed.phone, '');
-      expect(parsed.address, '');
-      expect(parsed.preferredDate, isNull);
-      expect(parsed.createdAt, isNull);
-      expect(parsed.status, ServiceRequestStatus.pending);
-
-      // Also verify an entirely empty document parses without crashing.
-      await firestore.collection('services').doc('empty').set({});
-      final emptySnap =
-          await firestore.collection('services').doc('empty').get();
-      final parsedEmpty = ServiceRequest.fromFirestore(emptySnap);
-      expect(parsedEmpty.id, 'empty');
-      expect(parsedEmpty.preferredDate, isNull);
-      expect(parsedEmpty.status, ServiceRequestStatus.pending);
-    });
-
     test(
-        'createRequest writes status Pending with correct userId, and streamUserRequests returns only current user docs newest first',
-        () async {
+      'fromFirestore handles missing fields and explicit null dates safely',
+      () async {
+        final firestore = FakeFirebaseFirestore();
+        await firestore.collection('services').doc('partial').set({
+          'userId': 'u1',
+          'productName': null,
+          'preferredDate': null,
+          'createdAt': null,
+        });
+
+        final snap = await firestore
+            .collection('services')
+            .doc('partial')
+            .get();
+        final parsed = ServiceRequest.fromFirestore(snap);
+
+        expect(parsed.id, 'partial');
+        expect(parsed.userId, 'u1');
+        expect(parsed.userName, '');
+        expect(parsed.productName, '');
+        expect(parsed.issueType, '');
+        expect(parsed.description, '');
+        expect(parsed.phone, '');
+        expect(parsed.address, '');
+        expect(parsed.preferredDate, isNull);
+        expect(parsed.createdAt, isNull);
+        expect(parsed.status, ServiceRequestStatus.pending);
+
+        // Also verify an entirely empty document parses without crashing.
+        await firestore.collection('services').doc('empty').set({});
+        final emptySnap = await firestore
+            .collection('services')
+            .doc('empty')
+            .get();
+        final parsedEmpty = ServiceRequest.fromFirestore(emptySnap);
+        expect(parsedEmpty.id, 'empty');
+        expect(parsedEmpty.preferredDate, isNull);
+        expect(parsedEmpty.status, ServiceRequestStatus.pending);
+      },
+    );
+
+    test('createRequest writes status Pending with correct userId, and streamUserRequests returns only current user docs newest first', () async {
       final firestore = FakeFirebaseFirestore();
       final service = ServiceRequestService(firestore: firestore);
       const user = AppUser(
@@ -139,8 +143,7 @@ void main() {
         address: '12 MG Road, Jaipur',
       );
 
-      final doc =
-          await firestore.collection('services').doc(created.id).get();
+      final doc = await firestore.collection('services').doc(created.id).get();
       expect(doc.exists, isTrue);
       expect(doc.data()?['userId'], 'cust-1');
       expect(doc.data()?['userName'], 'Garvit');
@@ -184,206 +187,209 @@ void main() {
       expect(streamed.length, 3);
       expect(streamed.every((r) => r.userId == 'cust-1'), isTrue);
       expect(streamed.any((r) => r.productName == 'Other RO'), isFalse);
-      expect(
-        streamed.map((r) => r.productName).toList(),
-        ['AquaPure RO', 'Middle RO', 'Oldest RO'],
-      );
+      expect(streamed.map((r) => r.productName).toList(), [
+        'AquaPure RO',
+        'Middle RO',
+        'Oldest RO',
+      ]);
     });
   });
 
-  group('ServiceBookingScreen, MyServicesScreen & CustomerHome navigation',
-      () {
+  group('ServiceBookingScreen, MyServicesScreen & CustomerHome navigation', () {
     testWidgets(
-        'ServiceBookingScreen validates all fields, submits, shows SnackBar, and opens MyServicesScreen',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: authProvider,
+      'ServiceBookingScreen validates all fields, submits, shows SnackBar, and opens MyServicesScreen',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        final authProvider = await _signedInAuth(
           firestore: firestore,
-          home: const ServiceBookingScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
 
-      // Trigger validation errors on empty form.
-      final submitFinder = find.text('Submit Service Request');
-      await tester.ensureVisible(submitFinder);
-      await tester.tap(submitFinder);
-      await tester.pump();
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: authProvider,
+            firestore: firestore,
+            home: const ServiceBookingScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Product name is required'), findsOneWidget);
-      expect(find.text('Please select an issue type'), findsOneWidget);
-      expect(find.text('Description is required'), findsOneWidget);
-      expect(find.text('Please choose a preferred date'), findsOneWidget);
-      expect(
-        find.text('Enter a valid 10-digit phone number'),
-        findsOneWidget,
-      );
-      expect(find.text('Address is required'), findsOneWidget);
+        // Trigger validation errors on empty form.
+        final submitFinder = find.text('Submit Service Request');
+        await tester.ensureVisible(submitFinder);
+        await tester.tap(submitFinder);
+        await tester.pump();
 
-      // Fill valid form fields.
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Product Name'),
-        'AquaPure RO+UV 8L Purifier',
-      );
-      final dropdownFinder = find.byType(DropdownButtonFormField<String>);
-      await tester.ensureVisible(dropdownFinder);
-      await tester.tap(dropdownFinder);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Filter Change').last);
-      await tester.pumpAndSettle();
+        expect(find.text('Product name is required'), findsOneWidget);
+        expect(find.text('Please select an issue type'), findsOneWidget);
+        expect(find.text('Description is required'), findsOneWidget);
+        expect(find.text('Please choose a preferred date'), findsOneWidget);
+        expect(
+          find.text('Enter a valid 10-digit phone number'),
+          findsOneWidget,
+        );
+        expect(find.text('Address is required'), findsOneWidget);
 
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Description'),
-        'Need sediment and carbon filter replacement.',
-      );
+        // Fill valid form fields.
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Product Name'),
+          'AquaPure RO+UV 8L Purifier',
+        );
+        final dropdownFinder = find.byType(DropdownButtonFormField<String>);
+        await tester.ensureVisible(dropdownFinder);
+        await tester.tap(dropdownFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Filter Change').last);
+        await tester.pumpAndSettle();
 
-      // Open date picker and accept default tomorrow date.
-      await tester.ensureVisible(
-        find.widgetWithText(TextFormField, 'Preferred Date'),
-      );
-      await tester.tap(find.widgetWithText(TextFormField, 'Preferred Date'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Description'),
+          'Need sediment and carbon filter replacement.',
+        );
 
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Phone Number'),
-        '9876543210',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Service Address'),
-        '12 MG Road, Jaipur',
-      );
+        // Open date picker and accept default tomorrow date.
+        await tester.ensureVisible(
+          find.widgetWithText(TextFormField, 'Preferred Date'),
+        );
+        await tester.tap(find.widgetWithText(TextFormField, 'Preferred Date'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
 
-      await tester.ensureVisible(submitFinder);
-      await tester.tap(submitFinder);
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Phone Number'),
+          '9876543210',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Service Address'),
+          '12 MG Road, Jaipur',
+        );
 
-      expect(find.text('Service request submitted!'), findsOneWidget);
-      expect(find.byType(MyServicesScreen), findsOneWidget);
-      expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
-      expect(find.text('Pending'), findsOneWidget);
-    });
+        await tester.ensureVisible(submitFinder);
+        await tester.tap(submitFinder);
+        await tester.pumpAndSettle();
 
-    testWidgets(
-        'MyServicesScreen shows empty state with Book Service button and renders status chips',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      final authProvider = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(authProvider.dispose);
-
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: authProvider,
-          firestore: firestore,
-          home: const MyServicesScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('No service requests yet'), findsOneWidget);
-      expect(find.text('Book Service'), findsOneWidget);
-
-      // Seed requests with all 3 statuses.
-      final future = DateTime.now().add(const Duration(days: 5));
-      await firestore.collection('services').doc('s1').set({
-        'userId': 'cust-1',
-        'productName': 'Purifier A',
-        'issueType': 'Installation',
-        'description': 'New install',
-        'preferredDate': Timestamp.fromDate(future),
-        'phone': '9876543210',
-        'address': 'Jaipur',
-        'status': 'Pending',
-        'createdAt': Timestamp.fromDate(DateTime(2026, 12, 2)),
-      });
-      await firestore.collection('services').doc('s2').set({
-        'userId': 'cust-1',
-        'productName': 'Purifier B',
-        'issueType': 'Repair',
-        'description': 'Leak check',
-        'preferredDate': Timestamp.fromDate(future),
-        'phone': '9876543210',
-        'address': 'Jaipur',
-        'status': 'In Progress',
-        'createdAt': Timestamp.fromDate(DateTime(2026, 12, 1)),
-      });
-      await firestore.collection('services').doc('s3').set({
-        'userId': 'cust-1',
-        'productName': 'Purifier C',
-        'issueType': 'Annual Maintenance',
-        'description': 'AMC service',
-        'preferredDate': Timestamp.fromDate(future),
-        'phone': '9876543210',
-        'address': 'Jaipur',
-        'status': 'Completed',
-        'createdAt': Timestamp.fromDate(DateTime(2026, 11, 20)),
-      });
-
-      await tester.pumpAndSettle();
-
-      expect(find.text('Purifier A'), findsOneWidget);
-      expect(find.text('Purifier B'), findsOneWidget);
-      expect(find.text('Purifier C'), findsOneWidget);
-      expect(find.text('Pending'), findsOneWidget);
-      expect(find.text('In Progress'), findsOneWidget);
-      expect(find.text('Completed'), findsOneWidget);
-    });
+        expect(find.text('Service request submitted!'), findsOneWidget);
+        expect(find.byType(MyServicesScreen), findsOneWidget);
+        expect(find.text('AquaPure RO+UV 8L Purifier'), findsOneWidget);
+        expect(find.text('Pending'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'CustomerHome has Book Service and My Services navigation, DealerHome does not',
-        (tester) async {
-      final firestore = FakeFirebaseFirestore();
-      final custAuth = await _signedInAuth(
-        firestore: firestore,
-        uid: 'cust-1',
-        role: 'customer',
-      );
-      addTearDown(custAuth.dispose);
-
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: custAuth,
+      'MyServicesScreen shows empty state with Book Service button and renders status chips',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        final authProvider = await _signedInAuth(
           firestore: firestore,
-          home: const CustomerHome(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(authProvider.dispose);
 
-      expect(find.text('Book Service'), findsOneWidget);
-      expect(find.text('My Services'), findsOneWidget);
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: authProvider,
+            firestore: firestore,
+            home: const MyServicesScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      final dealerAuth = await _signedInAuth(
-        firestore: firestore,
-        uid: 'deal-1',
-        role: 'dealer',
-      );
-      addTearDown(dealerAuth.dispose);
+        expect(find.text('No service requests yet'), findsOneWidget);
+        expect(find.text('Book Service'), findsOneWidget);
 
-      await tester.pumpWidget(
-        _wrapApp(
-          authProvider: dealerAuth,
+        // Seed requests with all 3 statuses.
+        final future = DateTime.now().add(const Duration(days: 5));
+        await firestore.collection('services').doc('s1').set({
+          'userId': 'cust-1',
+          'productName': 'Purifier A',
+          'issueType': 'Installation',
+          'description': 'New install',
+          'preferredDate': Timestamp.fromDate(future),
+          'phone': '9876543210',
+          'address': 'Jaipur',
+          'status': 'Pending',
+          'createdAt': Timestamp.fromDate(DateTime(2026, 12, 2)),
+        });
+        await firestore.collection('services').doc('s2').set({
+          'userId': 'cust-1',
+          'productName': 'Purifier B',
+          'issueType': 'Repair',
+          'description': 'Leak check',
+          'preferredDate': Timestamp.fromDate(future),
+          'phone': '9876543210',
+          'address': 'Jaipur',
+          'status': 'In Progress',
+          'createdAt': Timestamp.fromDate(DateTime(2026, 12, 1)),
+        });
+        await firestore.collection('services').doc('s3').set({
+          'userId': 'cust-1',
+          'productName': 'Purifier C',
+          'issueType': 'Annual Maintenance',
+          'description': 'AMC service',
+          'preferredDate': Timestamp.fromDate(future),
+          'phone': '9876543210',
+          'address': 'Jaipur',
+          'status': 'Completed',
+          'createdAt': Timestamp.fromDate(DateTime(2026, 11, 20)),
+        });
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Purifier A'), findsOneWidget);
+        expect(find.text('Purifier B'), findsOneWidget);
+        expect(find.text('Purifier C'), findsOneWidget);
+        expect(find.text('Pending'), findsOneWidget);
+        expect(find.text('In Progress'), findsOneWidget);
+        expect(find.text('Completed'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'CustomerHome has Book Service and My Services navigation, DealerHome does not',
+      (tester) async {
+        final firestore = FakeFirebaseFirestore();
+        final custAuth = await _signedInAuth(
           firestore: firestore,
-          home: const DealerHome(),
-        ),
-      );
-      await tester.pumpAndSettle();
+          uid: 'cust-1',
+          role: 'customer',
+        );
+        addTearDown(custAuth.dispose);
 
-      expect(find.text('Book Service'), findsNothing);
-      expect(find.text('My Services'), findsNothing);
-    });
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: custAuth,
+            firestore: firestore,
+            home: const CustomerHome(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Book Service'), findsOneWidget);
+        expect(find.text('My Services'), findsOneWidget);
+
+        final dealerAuth = await _signedInAuth(
+          firestore: firestore,
+          uid: 'deal-1',
+          role: 'dealer',
+        );
+        addTearDown(dealerAuth.dispose);
+
+        await tester.pumpWidget(
+          _wrapApp(
+            authProvider: dealerAuth,
+            firestore: firestore,
+            home: const DealerHome(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Book Service'), findsNothing);
+        expect(find.text('My Services'), findsNothing);
+      },
+    );
   });
 }

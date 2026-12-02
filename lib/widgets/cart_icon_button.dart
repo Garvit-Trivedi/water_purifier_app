@@ -16,11 +16,8 @@ class CartIconButton extends StatelessWidget {
       tooltip: 'Cart',
       onPressed: () {
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const CartScreen(),
-          ),
-        );
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => const CartScreen()));
       },
       icon: Badge(
         isLabelVisible: totalItems > 0,
@@ -30,4 +27,3 @@ class CartIconButton extends StatelessWidget {
     );
   }
 }
-

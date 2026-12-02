@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/constants.dart';
 import '../../models/app_user.dart';
 import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
@@ -8,13 +9,11 @@ import '../../providers/cart_provider.dart';
 import '../../widgets/cart_icon_button.dart';
 import '../../widgets/pricing_access_guard.dart';
 import '../../widgets/product_image.dart';
+import '../../widgets/product_image_lightbox.dart';
 
 /// Displays full details, Hero zoomable image, and role-specific pricing for a [Product].
 class ProductDetailScreen extends StatelessWidget {
-  const ProductDetailScreen({
-    super.key,
-    required this.product,
-  });
+  const ProductDetailScreen({super.key, required this.product});
 
   final Product product;
 
@@ -23,7 +22,7 @@ class ProductDetailScreen extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (_) => _ProductImageLightbox(product: product),
+        builder: (_) => ProductImageLightbox(product: product),
       ),
     );
   }
@@ -53,11 +52,7 @@ class ProductDetailScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          product.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: const [CartIconButton()],
       ),
       body: SingleChildScrollView(
@@ -120,7 +115,7 @@ class ProductDetailScreen extends StatelessWidget {
                       label: Text(
                         inStock
                             ? 'In Stock (${product.stock})'
-                            : 'Out of Stock',
+                            : AppStrings.outOfStock,
                       ),
                       backgroundColor: inStock
                           ? colors.secondaryContainer
@@ -136,10 +131,7 @@ class ProductDetailScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  product.name,
-                  style: theme.textTheme.headlineSmall,
-                ),
+                Text(product.name, style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 10,
@@ -154,49 +146,22 @@ class ProductDetailScreen extends StatelessWidget {
                       ),
                     ),
                     if (isDealer) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.tertiaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'Wholesale Price',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.onTertiaryContainer,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                      _BadgePill(
+                        text: AppStrings.wholesalePriceLabel,
+                        bg: colors.tertiaryContainer,
+                        fg: colors.onTertiaryContainer,
                       ),
                       if (discountPct > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.secondaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '$discountPct% OFF',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.onSecondaryContainer,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                        _BadgePill(
+                          text: '$discountPct% OFF',
+                          bg: colors.secondaryContainer,
+                          fg: colors.onSecondaryContainer,
                         ),
                     ],
                   ],
                 ),
                 const SizedBox(height: 20),
-                Text(
-                  'Description',
-                  style: theme.textTheme.titleMedium,
-                ),
+                Text('Description', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 Text(
                   product.description.isNotEmpty
@@ -221,20 +186,18 @@ class ProductDetailScreen extends StatelessWidget {
               onPressed: inStock
                   ? () {
                       final result = context.read<CartProvider>().addItem(
-                            product,
-                            role: pricingRole,
-                          );
+                        product,
+                        role: pricingRole,
+                      );
                       ScaffoldMessenger.of(context)
                         ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          SnackBar(
-                            content: Text(result.message),
-                          ),
-                        );
+                        ..showSnackBar(SnackBar(content: Text(result.message)));
                     }
                   : null,
               icon: const Icon(Icons.add_shopping_cart_rounded),
-              label: Text(inStock ? 'Add to Cart' : 'Out of Stock'),
+              label: Text(
+                inStock ? AppStrings.addToCart : AppStrings.outOfStock,
+              ),
             ),
           ),
         ),
@@ -243,42 +206,25 @@ class ProductDetailScreen extends StatelessWidget {
   }
 }
 
-/// Full-screen pinch-to-zoom lightbox opened when tapping the product image.
-class _ProductImageLightbox extends StatelessWidget {
-  const _ProductImageLightbox({required this.product});
+class _BadgePill extends StatelessWidget {
+  const _BadgePill({required this.text, required this.bg, required this.fg});
 
-  final Product product;
+  final String text;
+  final Color bg;
+  final Color fg;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(
-          product.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white),
-        ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
       ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 0.8,
-          maxScale: 4.0,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: ProductImage(
-                imageUrl: product.imageUrl,
-                fit: BoxFit.contain,
-                heroTag: 'product-image-${product.id}',
-              ),
-            ),
-          ),
-        ),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: fg, fontWeight: FontWeight.w600),
       ),
     );
   }

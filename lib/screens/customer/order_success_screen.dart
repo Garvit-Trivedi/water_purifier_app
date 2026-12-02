@@ -1,16 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../config/app_theme.dart';
+import '../../config/constants.dart';
 import '../../models/order_model.dart';
 import '../../models/product.dart';
 import 'order_history_screen.dart';
 
 /// Confirmation screen shown after an order has been saved to Firestore.
 class OrderSuccessScreen extends StatelessWidget {
-  const OrderSuccessScreen({
-    super.key,
-    required this.order,
-  });
+  const OrderSuccessScreen({super.key, required this.order});
 
   final OrderModel order;
 
@@ -60,7 +58,7 @@ class OrderSuccessScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Thank you for shopping with PureFlow Water.',
+                        'Thank you for shopping with ${AppStrings.appName}.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.onSurfaceVariant,
@@ -151,4 +149,3 @@ class OrderSuccessScreen extends StatelessWidget {
     );
   }
 }
-

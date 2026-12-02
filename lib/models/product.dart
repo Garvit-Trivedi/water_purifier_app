@@ -1,16 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 
+import '../config/constants.dart';
 import 'app_user.dart';
 
 /// Standard product categories supported in the catalog filter chips.
-const List<String> kProductCategories = [
-  'Purifiers',
-  'Dispensers',
-  'Pumps',
-  'Filters',
-  'Spares',
-];
+const List<String> kProductCategories = AppCategories.all;
 
 /// Water purifier catalog item stored in the Firestore `products` collection.
 class Product {
@@ -35,14 +30,14 @@ class Product {
   final int stock;
 
   static final NumberFormat _inrWholeFormat = NumberFormat.currency(
-    locale: 'en_IN',
-    symbol: '₹',
+    locale: AppDefaults.currencyLocale,
+    symbol: AppDefaults.currencySymbol,
     decimalDigits: 0,
   );
 
   static final NumberFormat _inrDecimalFormat = NumberFormat.currency(
-    locale: 'en_IN',
-    symbol: '₹',
+    locale: AppDefaults.currencyLocale,
+    symbol: AppDefaults.currencySymbol,
     decimalDigits: 2,
   );
 
@@ -60,7 +55,7 @@ class Product {
   /// Formats a numeric price in INR (`₹`) with Indian thousand/lakh separators
   /// using `intl` and omits `.00` on whole amounts (e.g. `12500` -> `₹12,500`).
   static String formatPrice(double price) {
-    if (!price.isFinite || price < 0) return '₹0';
+    if (!price.isFinite || price < 0) return '${AppDefaults.currencySymbol}0';
     final isWhole = price.truncateToDouble() == price;
     return (isWhole ? _inrWholeFormat : _inrDecimalFormat).format(price);
   }

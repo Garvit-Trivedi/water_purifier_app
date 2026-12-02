@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'config/app_theme.dart';
+import 'config/constants.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
@@ -13,9 +14,7 @@ import 'services/service_request_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const WaterPurifierApp());
 }
 
@@ -27,24 +26,14 @@ class WaterPurifierApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider<AuthProvider>(
-          create: (_) => AuthProvider(),
-        ),
-        ChangeNotifierProvider<CartProvider>(
-          create: (_) => CartProvider(),
-        ),
-        Provider<ProductService>(
-          create: (_) => ProductService(),
-        ),
-        Provider<OrderService>(
-          create: (_) => OrderService(),
-        ),
-        Provider<ServiceRequestService>(
-          create: (_) => ServiceRequestService(),
-        ),
+        ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
+        ChangeNotifierProvider<CartProvider>(create: (_) => CartProvider()),
+        Provider<ProductService>(create: (_) => ProductService()),
+        Provider<OrderService>(create: (_) => OrderService()),
+        Provider<ServiceRequestService>(create: (_) => ServiceRequestService()),
       ],
       child: MaterialApp(
-        title: 'PureFlow Water',
+        title: AppStrings.appName,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,

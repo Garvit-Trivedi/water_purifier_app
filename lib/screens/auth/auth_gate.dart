@@ -22,11 +22,7 @@ class AuthGate extends StatelessWidget {
     }
 
     if (authProvider.isLoadingProfile) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final appUser = authProvider.appUser;
@@ -68,4 +64,3 @@ class AuthGate extends StatelessWidget {
         : const PendingApprovalScreen();
   }
 }
-

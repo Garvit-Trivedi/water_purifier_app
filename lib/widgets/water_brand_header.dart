@@ -26,10 +26,7 @@ class WaterBrandHeader extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                colors.primary,
-                colors.tertiary,
-              ],
+              colors: [colors.primary, colors.tertiary],
             ),
             boxShadow: [
               BoxShadow(
@@ -66,4 +63,3 @@ class WaterBrandHeader extends StatelessWidget {
     );
   }
 }
-

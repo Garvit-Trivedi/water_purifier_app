@@ -1,21 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../config/constants.dart';
 import '../models/app_user.dart';
 
 /// Handles Firebase Authentication and user profile persistence in Firestore.
 class AuthService {
-  AuthService({
-    FirebaseAuth? auth,
-    FirebaseFirestore? firestore,
-  })  : _auth = auth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance;
+  /// Creates an [AuthService] with optional [FirebaseAuth] and [FirebaseFirestore] overrides.
+  AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
   CollectionReference<Map<String, dynamic>> get _usersCollection =>
-      _firestore.collection('users');
+      _firestore.collection(AppCollections.users);
 
   /// Emits authentication state changes whenever the user signs in or out.
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -119,10 +119,7 @@ class AuthService {
       throw AuthServiceException(_mapAuthError(e));
     } on FirebaseException catch (e) {
       throw AuthServiceException(
-        _mapFirestoreError(
-          e,
-          fallback: 'Sign in failed. Please try again.',
-        ),
+        _mapFirestoreError(e, fallback: 'Sign in failed. Please try again.'),
       );
     } catch (_) {
       throw const AuthServiceException('Sign in failed. Please try again.');
@@ -141,9 +138,7 @@ class AuthService {
         ),
       );
     } catch (_) {
-      throw const AuthServiceException(
-        'Could not sign out. Please try again.',
-      );
+      throw const AuthServiceException('Could not sign out. Please try again.');
     }
   }
 
@@ -196,10 +191,7 @@ class AuthService {
     }
   }
 
-  String _mapFirestoreError(
-    FirebaseException e, {
-    required String fallback,
-  }) {
+  String _mapFirestoreError(FirebaseException e, {required String fallback}) {
     switch (e.code) {
       case 'permission-denied':
         return 'You do not have permission to perform this action.';
@@ -216,6 +208,7 @@ class AuthService {
 
 /// User-friendly exception thrown by [AuthService].
 class AuthServiceException implements Exception {
+  /// Creates an [AuthServiceException] with a displayable [message].
   const AuthServiceException(this.message);
 
   final String message;

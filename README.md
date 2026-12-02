@@ -1,17 +1,120 @@
-# water_purifier_app
+# PureFlow Water (`water_purifier_app`)
 
-A new Flutter project.
+A Flutter e-commerce and service-booking application for water purifiers, dispensers, booster pumps, filters, and spare parts, powered by Firebase Authentication, Cloud Firestore, Provider, and Cloudinary.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## Features
 
-A few resources to get you started if this is your first Flutter project:
+### Customer
+- **Role-based Auth & Routing:** Email/password registration and login with automatic routing to the Customer experience (`approved: true` on sign-up).
+- **Product Catalog:** Real-time Firestore catalog with name search, category filter chips (`Purifiers`, `Dispensers`, `Pumps`, `Filters`, `Spares`), `CachedNetworkImage` with shimmer loading & error fallback, `Hero` transitions, and `InteractiveViewer` pinch-to-zoom lightbox.
+- **Retail Pricing & Cart:** Unit prices locked at `retailPrice` when added to cart (minimum `1` unit), stock-limit enforcement, `+`/`-` quantity controls, swipe-to-delete, and INR (`₹`) formatting via `intl`.
+- **Checkout & Orders:** Validated shipping address form, Cash on Delivery (`COD`), atomic Firestore stock check + decrement via transaction, order confirmation screen, and live **My Orders** history & detail tracking.
+- **Service Booking:** Book technician visits (`Installation`, `Repair`, `Filter Change`, `Annual Maintenance`) with future-only date picker, 10-digit phone validation, and live **My Services** status tracking (`Pending`, `In Progress`, `Completed`).
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### Dealer
+- **Verification Gate:** Dealer sign-ups start with `approved: false` and are routed to `PendingApprovalScreen` (with status refresh and logout) until approved.
+- **Wholesale Pricing & Bulk Rules:** Approved dealers see `wholesalePrice`, percentage discount badges (`% OFF` vs retail), and must order a minimum of **10 units** per cart item.
+- **Dealer Portal & Orders:** Access wholesale catalog, cart, checkout, and **My Orders** (service booking tabs are excluded from `DealerHome`).
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### Admin (Backend / Console)
+- Dealer approval (`users/{uid}.approved = true`), order status updates (`Placed` → `Confirmed` → `Shipped` → `Delivered` / `Cancelled`), service status updates (`Pending` → `In Progress` → `Completed`), and product catalog seeding are managed through Firebase Console / Admin SDK scripts (`seed/`).
+
+---
+
+## Tech Stack
+
+- **Framework:** Flutter (Material 3 light & dark themes via `AppTheme` with `ThemeMode.system`)
+- **State Management:** `provider` (`AuthProvider`, `CartProvider`, plus injected services)
+- **Backend:** Firebase (`firebase_core`, `firebase_auth`, `cloud_firestore`)
+- **Media & Formatting:** `cached_network_image`, `intl`, Cloudinary unsigned uploads (in `seed/`)
+- **Testing:** `flutter_test`, `fake_cloud_firestore`, `firebase_auth_mocks`
+- **Seeding Tooling:** Node.js (`v20+`) + `firebase-admin` (in `seed/`, git-ignored)
+
+---
+
+## Folder Structure
+
+```text
+water_purifier_app/
+├── lib/
+│   ├── config/
+│   │   ├── app_theme.dart          # Material 3 light/dark themes & AppStatusColors
+│   │   └── constants.dart          # Collections, roles, statuses, defaults, strings, palette
+│   ├── models/
+│   │   ├── app_user.dart           # AppUser & UserRole
+│   │   ├── cart_item.dart          # CartItem with locked price & stock/min limits
+│   │   ├── order_model.dart        # OrderModel, OrderItem, ShippingAddress, OrderStatus
+│   │   ├── product.dart            # Product model & intl INR formatter
+│   │   └── service_request.dart    # ServiceRequest & ServiceRequestStatus
+│   ├── providers/
+│   │   ├── auth_provider.dart      # FirebaseAuth listener & Firestore user profile state
+│   │   └── cart_provider.dart      # Cart mutations, stock & dealer bulk rules
+│   ├── screens/
+│   │   ├── auth/                   # AuthGate, LoginScreen, RegisterScreen, PendingApprovalScreen
+│   │   ├── customer/               # CustomerHome, Catalog, Detail, Cart, Checkout, Orders, Services
+│   │   └── dealer/                 # DealerHome
+│   ├── services/
+│   │   ├── auth_service.dart       # Auth + users/{uid} CRUD & rollback
+│   │   ├── order_service.dart      # Transactional placeOrder & user order stream
+│   │   ├── product_service.dart    # Product streaming & search/category filtering
+│   │   └── service_request_service.dart # Service booking creation & user stream
+│   ├── widgets/                    # Reusable cards, inputs, guards, status chips, state views
+│   ├── firebase_options.dart       # Generated by FlutterFire CLI
+│   └── main.dart                   # Firebase init, MultiProvider, MaterialApp
+├── seed/                           # Node.js catalog seeder & validator (git-ignored)
+└── test/                           # Unit & widget tests (fake_cloud_firestore + mocks)
+```
+
+---
+
+## Firestore Schema
+
+- **`users/{uid}`**
+  - `name` (`string`), `email` (`string`), `role` (`'customer' | 'dealer'`), `approved` (`boolean`), `createdAt` (`Timestamp`)
+- **`products/{productId}`**
+  - `name` (`string`), `category` (`'Purifiers' | 'Dispensers' | 'Pumps' | 'Filters' | 'Spares'`), `description` (`string`), `imageUrl` (`string`), `retailPrice` (`number`), `wholesalePrice` (`number`), `stock` (`number`), `createdAt` (`Timestamp`)
+- **`orders/{orderId}`**
+  - `userId` (`string`), `userName` (`string`), `role` (`'customer' | 'dealer'`), `items` (`[{ productId, name, imageUrl, price, quantity }]`), `subtotal` (`number`), `total` (`number`), `address` (`{ name, phone, line1, city, pincode }`), `paymentMethod` (`'COD' | 'Razorpay'`), `paymentId` (`string | null`), `status` (`'Placed' | 'Confirmed' | 'Shipped' | 'Delivered' | 'Cancelled'`), `createdAt` (`Timestamp`)
+- **`services/{id}`**
+  - `userId` (`string`), `userName` (`string`), `productName` (`string`), `issueType` (`string`), `description` (`string`), `preferredDate` (`Timestamp`), `phone` (`string`), `address` (`string`), `status` (`'Pending' | 'In Progress' | 'Completed'`), `createdAt` (`Timestamp`)
+
+---
+
+## Setup Steps
+
+1. **Install Flutter dependencies:**
+   ```bash
+   flutter pub get
+   ```
+2. **Configure Firebase (if regenerating for a new project):**
+   - Enable **Authentication → Email/Password** and **Cloud Firestore** in the Firebase Console.
+   - Run `flutterfire configure` to generate `lib/firebase_options.dart` and `android/app/google-services.json`.
+3. **Configure Firestore Security Rules:**
+   - Allow authenticated users to read/create their own `users/{uid}`, read `products` (and update `stock` on checkout), create/read their own `orders`, and create/read their own `services`.
+4. **Seed sample products (optional, 50 products across 5 categories):**
+   ```bash
+   cd seed
+   npm install
+   export GOOGLE_APPLICATION_CREDENTIALS="/path/to/serviceAccount.json"
+   export CLOUDINARY_CLOUD_NAME="your_cloud_name"
+   node seed.js
+   node validate.js --read-only
+   ```
+5. **Run the app and test suite:**
+   ```bash
+   flutter run -d chrome   # or an Android emulator/device
+   flutter test
+   flutter analyze
+   ```
+
+---
+
+## What Is Not Included Yet
+
+- **Razorpay Online Checkout:** `razorpay_flutter` is in `pubspec.yaml` and `Razorpay` appears as a `"Coming soon"` option on `CheckoutScreen`, but live payment gateway integration is not wired yet.
+- **In-App Admin Panel:** Approving dealers and updating order/service statuses must currently be done directly in Firebase Console / Firestore.
+- **Push Notifications (`firebase_messaging`):** Package is listed in `pubspec.yaml` and `web/firebase-messaging-sw.js` was generated, but notification permissions and message handlers are not implemented.
+- **Map / Geolocation Address Picker:** `flutter_map`, `latlong2`, `geolocator`, and `http` are in `pubspec.yaml` for future delivery tracking/location features and are not yet used in screens.
+- **Server-Side Persistent Cart:** Cart items are stored in memory via `CartProvider` and reset on logout or app restart.
